@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xna.Framework;
+
+namespace 深梦物语;
+
+/// <summary>伪线索、存疑/已排除标记、反面物证、轮回层数。</summary>
+public partial class Game1
+{
+    const string FakeClue = "镇上的说法";
+    const string ReverseClue = "被删的那一页";
+    const string FakeText = "心疾发作，自己倒下。说法太顺，像背过一遍。";
+    int _layer = 1;
+    string _layerToast;
+    float _layerToastT;
+    readonly Dictionary<string, int> _clueMark = new();   // 0 未标 1 存疑 2 已排除
+
+    static readonly string[] ReverseEv = { "EV_COAT", "EV_WATCH", "EV_PHOTO", "EV_OIL" };
+    static readonly string[] ReverseName = { "方位：雨衣从里侧挂出", "时间：表停在 21:40", "人物：旧船照少一人", "物品：油桶底刮痕" };
+
+    int ReverseCount => ReverseEv.Count(e => _evidence.Contains(e));
+    bool ReverseDone => ReverseCount >= 4;
+
+    void SeedFakeClue()
+    {
+        if (_clues.Any(c => c.Split('｜')[0] == FakeClue)) return;
+        _clues.Insert(0, FakeClue + "｜" + FakeText);
+    }
+
+    /// <summary>线索栏里给某条标存疑 / 已排除。系统不判真假。</summary>
+    void CycleClueMark(int dir)
+    {
+        if (_clues.Count == 0) return;
+        string name = _clues[Math.Clamp(_clueSel, 0, _clues.Count - 1)].Split('｜')[0];
+        int cur = _clueMark.TryGetValue(name, out var v) ? v : 0;
+        int next = (cur + dir + 3) % 3;
+        if (next == 0) _clueMark.Remove(name);
+        else _clueMark[name] = next;
+        _caseMsg = next == 0 ? $"{name}：取消标记。"
+            : next == 1 ? $"{name}：记作存疑。"
+            : $"{name}：记作已排除。";
+        _caseMsgBad = false;
+    }
+
+    /// <summary>拿到新证物后检查：反面物证凑齐一组，才拼回被删的那一页。</summary>
+    void AfterEvidence()
+    {
+        if (!ReverseDone) return;
+        if (_clues.Any(c => c.Split('｜')[0] == "被删的那一页")) return;
+        _clues.Add("被删的那一页｜雨衣从里侧挂出、表停在 21:40、船照少一个人、油桶底有刮痕——四件事同在一夜，没有一件是自己发生的。");
+        _caseMsg = "四件反常拼上了：这一页是被人从案卷里抽走的。";
+        _caseMsgBad = false;
+    }
+
+    /// <summary>下一层梦：物证、足迹、标记留着；只把漂移与伪线索重置。</summary>
+    void NextLayer(string why)
+    {
+        _layer++;
+        _driftSeed = _layer * 7 + 3;
+        _driftT = 0f;
+        _clueMark.Remove(FakeClue);
+        _layerToast = $"第 {_layer} 层 · {why}　下一层梦更容易看清。";
+        _layerToastT = 5f;
+        _awake = false;
+        _showEnding = false;
+        _verdict = 0;
+        _bubbleText = null;
+        _showCase = false;
+        Dream.Reset();
+        EnterScene("village", 42, 21);
+    }
+
+    /// <summary>把"心疾发作"挂到谁身上都说不通，理由各不相同。</summary>
+    string link_fake(string person) => person switch
+    {
+        "汤姆" => "汤姆 站不住这条：他整夜在海边等到 22:05，船是撞礁沉的，不是人自己倒下的。",
+        "科尔" => "科尔 站不住这条：他说奥斯走时表还在腕上，表却停在 21:40 的桌上。",
+        "凯拉" => "凯拉 站不住这条：她那晚在码头闻到灯油味，窗是从里侧划的。",
+        "贝蒂" => "贝蒂 站不住这条：酒账上奥斯今晚没付钱，拿的是另一笔账。",
+        "内德" => "内德 站不住这条：他在机房守到灯塔灭，21:55 之前没人下来。",
+        _ => "霍尔曼 站不住这条：值夜记录上「灯塔」那行被改过，人不是自己倒下的。"
+    };
+
+    void UpdateLayerToast(double dt)
+    {
+        if (_layerToastT > 0) _layerToastT -= (float)dt;
+    }
+
+    void DrawLayerToast()
+    {
+        if (_layerToastT <= 0 || _layerToast == null || _showCase) return;
+        float a = MathF.Min(1f, _layerToastT * 0.8f);
+        int w = Math.Min(VW - 40, PixelFont.Measure(_layerToast) + 24);
+        int x = Math.Min((VW - w) / 2, 456 - w), y = _showCase ? VH - 70 : 64;
+        _sb.Draw(_px, new Rectangle(x, y, w, 22), new Color(10, 14, 20, (int)(210 * a)));
+        _sb.Draw(_px, new Rectangle(x, y, w, 1), new Color(140, 180, 210, (int)(200 * a)));
+        PixelFont.Draw(_sb, _layerToast, x + 12, y + 5, new Color(212, 228, 240) * a);
+    }
+}
