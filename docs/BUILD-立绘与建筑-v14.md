@@ -38,7 +38,7 @@
 
 | 项 | 值 |
 |---|---|
-| `Game1.cs` | 1622 行 |
+| `Game1.cs` | 1616 行 |
 | `tools/compose_lpc.py` | 139 行 |
 | `tools/paint_ground_v2.py` | 150 行 |
 | 人物帧表 | 7 张 256×256（64px 单帧） |
