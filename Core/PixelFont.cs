@@ -76,6 +76,23 @@ public static class PixelFont
         return lines;
     }
 
+    /// <summary>按像素宽度截断，末尾给省略号。</summary>
+    public static string Clip(string s, int maxW, int spacing = 1)
+    {
+        if (Measure(s, spacing) <= maxW) return s;
+        int w = 0, i = 0;
+        var sb = new System.Text.StringBuilder();
+        foreach (var c in s)
+        {
+            int cw = Width(c) + spacing;
+            if (w + cw > maxW - 8) break;
+            sb.Append(c);
+            w += cw;
+            i++;
+        }
+        return sb + "…";
+    }
+
     /// <summary>带描边的文字（1px 四向），保证浅底也读得清。</summary>
     public static void DrawOutline(SpriteBatch sb, string s, int x, int y, Color c, Color edge, int spacing = 1)
     {

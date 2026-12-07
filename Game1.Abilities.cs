@@ -64,6 +64,7 @@ public partial class Game1
                 _evidence.Add(o.ev);
                 _clues.Add(o.name + "｜" + (o.scan ?? o.view));
                 _clueEv.Add(o.ev);
+                AfterEvidence();
                 if (gated && Dream.Recovered < 3)
                 {
                     Dream.Recovered++;

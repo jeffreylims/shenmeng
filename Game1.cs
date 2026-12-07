@@ -71,12 +71,16 @@ public partial class Game1 : Game
     readonly int _demoStable;
     readonly bool _selftest;
     readonly bool _caseEmpty;
+    readonly bool _demoBrief, _demoMap, _demoCycle;
     string _at;
     Vector2 _walkDir = Vector2.Zero;
     public Game1(string shotPath = null, int shotFrames = 0, string startScene = "village", bool demoTalk = false,
         bool demoCase = false, string at = null, string walk = null, bool noNarr = false, bool doSave = false, string demoConfront = null, string demoEnding = null,
-        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false)
+        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false)
     {
+        _demoBrief = demoBrief;
+        _demoMap = demoMap;
+        _demoCycle = demoCycle;
         _caseEmpty = caseEmpty;
         _demoAbility = demoAbility;
         _demoStable = demoStable;
@@ -154,7 +158,15 @@ public partial class Game1 : Game
         _tint = _scene == "island" ? new Color(172, 178, 196)
             : _map.IsRoom ? new Color(198, 186, 168) : Night;
         _cam = CamTarget();
-        if (_shotPath == null && !_doSave && !_selftest) LoadGame();
+        if (_shotPath == null && !_doSave && !_selftest)
+        {
+            if (!LoadGame())
+            {
+                SeedFakeClue();
+                StartBriefing();
+            }
+        }
+        if (_selftest) SeedFakeClue();
         if (_doSave) SaveGame();
         if (_demoConfront != null)
         {
@@ -190,6 +202,19 @@ public partial class Game1 : Game
             _fxT = 1.1f;
         }
         if (_demoTalk) TryInteract();
+        if (_demoBrief) { SeedFakeClue(); StartBriefing(); _briefT = 1.2f; }
+        if (_demoMap) _dreamMap = true;
+        if (_demoCycle)
+        {
+            SeedFakeClue();
+            foreach (var e in new[] { "EV_BODY", "EV_WICK", "EV_WINDOW", "EV_CHAIR", "EV_BOAT", "EV_PHOTO" }) _evidence.Add(e);
+            _clues.Add("椅子｜椅腿压痕偏了两指");
+            _clues.Add("怀表｜停在 21:40，表扣是解开的");
+            _clues.Add("船骨｜断口是新的，木茬还白");
+            _clueMark[FakeClue] = 1;
+            NextLayer("醒了，但案子还在");
+            _showCase = true; _caseFocus = 0;
+        }
         if (_caseEmpty)
         {
             _showCase = true;
@@ -198,11 +223,14 @@ public partial class Game1 : Game
         if (_demoCase)
         {
             _clues.Clear();
+            SeedFakeClue();
             _clues.Add("椅子｜椅腿压痕偏了两指");
             _clues.Add("怀表｜停在 21:40，表扣解开");
             _clues.Add("窗栓｜内侧新划痕");
             _clues.Add("灯芯｜新的，剪口很齐");
-            foreach (var e in new[] { "EV_CHAIR", "EV_WATCH", "EV_WINDOW", "EV_WICK" }) _evidence.Add(e);
+            foreach (var e in new[] { "EV_CHAIR", "EV_WATCH", "EV_WINDOW", "EV_WICK", "EV_PHOTO", "EV_OIL", "EV_COAT" }) _evidence.Add(e);
+            _clueMark[FakeClue] = 1;
+            _clueMark["窗栓"] = 2;
             _susState[3] = 2;
             _caseSel = 0;
             _clueOwner["椅子"] = "霍尔曼";
@@ -303,22 +331,33 @@ public partial class Game1 : Game
         bool prsC = kb.IsKeyDown(Keys.C) && !_prevKb.IsKeyDown(Keys.C);
         bool prsQ = kb.IsKeyDown(Keys.Q) && !_prevKb.IsKeyDown(Keys.Q);
         bool prsG = kb.IsKeyDown(Keys.G) && !_prevKb.IsKeyDown(Keys.G);
+        bool prsM = kb.IsKeyDown(Keys.M) && !_prevKb.IsKeyDown(Keys.M);
         UpdateDream(dt);
+        UpdateGuidance(dt);
+        UpdateLayerToast(dt);
+        bool pressedEnter = kb.IsKeyDown(Keys.Enter) && !_prevKb.IsKeyDown(Keys.Enter);
+        if (_briefing)
+        {
+            if (pressedSpace || pressedEnter || prsM) _briefing = false;
+            _prevKb = kb;
+            base.Update(gt);
+            return;
+        }
+        if (prsM) _dreamMap = !_dreamMap;
+        if (_dreamMap)
+        {
+            if (pressedSpace || pressedEnter) _dreamMap = false;
+            _prevKb = kb;
+            base.Update(gt);
+            return;
+        }
         _prevKb = kb;
 
-        bool pressedEnter = kb.IsKeyDown(Keys.Enter) && !_prevKb.IsKeyDown(Keys.Enter);
         if (pressedJ) { _showCase = !_showCase; _bubbleText = null; }
 
         if (_awake)
         {
-            if (pressedEnter || pressedSpace)
-            {
-                _awake = false;
-                _showCase = false;
-                _bubbleText = null;
-                Dream.Reset();
-                EnterScene("village", 42, 21);
-            }
+            if (pressedEnter || pressedSpace) NextLayer("醒了，但案子还在");
             base.Update(gt);
             return;
         }
@@ -331,8 +370,16 @@ public partial class Game1 : Game
         }
         if (_showCase && pressedEnter)
         {
-            _verdict = Suspects[_caseSel] == "霍尔曼" ? 1 : 2;
-            _showEnding = true;
+            if (PressCount >= 4)
+            {
+                _verdict = Suspects[_caseSel] == "霍尔曼" ? 1 : 2;
+                _showEnding = true;
+            }
+            else
+            {
+                _caseMsg = $"还得再问 {4 - PressCount} 个人。对质满 4 条才能交卷。";
+                _caseMsgBad = true;
+            }
         }
 
         if (_showCase)
@@ -342,7 +389,7 @@ public partial class Game1 : Game
             bool lf = kb.IsKeyDown(Keys.Left) && !_prevKb.IsKeyDown(Keys.Left);
             bool rt = kb.IsKeyDown(Keys.Right) && !_prevKb.IsKeyDown(Keys.Right);
             bool tab = kb.IsKeyDown(Keys.Tab) && !_prevKb.IsKeyDown(Keys.Tab);
-            bool linkC = kb.IsKeyDown(Keys.C) && !_prevKb.IsKeyDown(Keys.C);
+            bool linkC = kb.IsKeyDown(Keys.L) && !_prevKb.IsKeyDown(Keys.L);
             if (tab) _caseFocus = (_caseFocus + 1) % 3;
 
             if (_caseFocus == 0)
@@ -350,6 +397,11 @@ public partial class Game1 : Game
                 if (up) _clueSel = Math.Max(0, _clueSel - 1);
                 if (dn) _clueSel = Math.Min(Math.Max(0, _clues.Count - 1), _clueSel + 1);
                 if (linkC && _clues.Count > 0) { _linking = true; _caseFocus = 1; _caseMsg = "把这条挂到谁身上？上下选人，空格确认"; _caseMsgBad = false; }
+                if (!_linking && _clues.Count > 0)
+                {
+                    if (lf) CycleClueMark(-1);
+                    if (rt) CycleClueMark(1);
+                }
             }
             else if (_caseFocus == 2)
             {
@@ -616,8 +668,14 @@ public partial class Game1 : Game
         _sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp, null, null, null, Matrix.Identity);
         DrawWorld();
         DrawLights();
+        DrawFirstSight();
         DrawAbilityFx();
         DrawHud();
+        DrawGuide();
+        DrawObjectiveCard();
+        DrawLayerToast();
+        DrawDreamMap();
+        DrawBriefing();
         DrawAwake();
         _sb.End();
 
@@ -747,6 +805,7 @@ public partial class Game1 : Game
                 _evidence.Add(obj.ev);
                 _clues.Add(obj.name + "｜" + obj.view);
                 _clueEv.Add(obj.ev);
+                AfterEvidence();
             }
             return;
         }
@@ -802,6 +861,9 @@ public partial class Game1 : Game
         public int? stable { get; set; }
         public int[] uses { get; set; } = new int[4];
         public int recovered { get; set; }
+        public int layer { get; set; } = 1;
+        public Dictionary<string, int> marks { get; set; } = new();
+        public List<string> visited { get; set; } = new();
     }
 
     public void SaveGame()
@@ -816,7 +878,8 @@ public partial class Game1 : Game
                 sus = (int[])_susState.Clone(), tl = (int[])_tlOrder.Clone(),
                 confronted = new List<string>(_confronted),
                 evidence = new List<string>(_evidence),
-                stable = Dream.Stable, uses = (int[])Dream.Used.Clone(), recovered = Dream.Recovered
+                stable = Dream.Stable, uses = (int[])Dream.Used.Clone(), recovered = Dream.Recovered,
+                layer = _layer, marks = new Dictionary<string, int>(_clueMark), visited = new List<string>(_visitedScene)
             };
             File.WriteAllText(SavePath, JsonSerializer.Serialize(d,
                 new JsonSerializerOptions { WriteIndented = true }));
@@ -847,6 +910,12 @@ public partial class Game1 : Game
             Dream.Stable = d.stable ?? 100;
             Dream.Used = d.uses != null && d.uses.Length == 4 ? (int[])d.uses.Clone() : new int[4];
             Dream.Recovered = d.recovered;
+            _layer = d.layer > 0 ? d.layer : 1;
+            _driftSeed = _layer * 7 + 3;
+            _clueMark.Clear();
+            if (d.marks != null) foreach (var kv in d.marks) _clueMark[kv.Key] = kv.Value;
+            _visitedScene.Clear();
+            if (d.visited != null) foreach (var v in d.visited) _visitedScene.Add(v);
             _press = _confronted.Count;
             Console.WriteLine("loaded <- " + SavePath);
             return true;
@@ -859,6 +928,15 @@ public partial class Game1 : Game
         if (_clues.Count == 0) return;
         string clue = _clues[Math.Clamp(_clueSel, 0, _clues.Count - 1)].Split('｜')[0];
         string person = Suspects[_caseSel];
+        if (clue.StartsWith("镇上的说法"))
+        {
+            _clueOwner[clue] = person;
+            _caseMsg = link_fake(person);
+            _caseMsgBad = true;
+            _linking = false;
+            _caseFocus = 0;
+            return;
+        }
         var link = Interact.Link(clue);
         _clueOwner[clue] = person;
         if (link != null && link.Owner == person)
@@ -887,7 +965,7 @@ public partial class Game1 : Game
         _sb.Draw(_px, new Rectangle(x, y, w, 2), new Color(198, 162, 96));
         _sb.Draw(_px, new Rectangle(x, y + h - 2, w, 2), new Color(198, 162, 96));
         PixelFont.Draw(_sb, "案 卷", x + 14, y + 8, new Color(238, 220, 180));
-        string head = $"第一夜 · 已对质 {PressCount} · 灯还可撑 {Dream.LampLeft} 次";
+        string head = $"{(_layer > 1 ? $"第{_layer}层 · 醒了，案子还在" : "第一夜")} · 已对质 {PressCount}/4 · 反面 {ReverseCount}/4 · 灯 {Dream.LampLeft} 次";
         PixelFont.Draw(_sb, head, x + w - 14 - PixelFont.Measure(head), y + 8, new Color(150, 138, 114));
 
         // 左栏：反常
@@ -906,9 +984,23 @@ public partial class Game1 : Game
             bool sel = focusClue && i == _clueSel;
             _sb.Draw(_px, new Rectangle(lx, ey, lw, 26), new Color(sel ? 54 : 36, sel ? 45 : 30, sel ? 28 : 24, 215));
             if (sel) _sb.Draw(_px, new Rectangle(lx, ey, 2, 26), new Color(236, 198, 122));
-            PixelFont.Draw(_sb, parts[0], lx + 9, ey + 2, new Color(232, 200, 140));
+            int mk = _clueMark.TryGetValue(parts[0], out var mv) ? mv : 0;
+            var nameCol = mk == 2 ? new Color(122, 116, 106) : mk == 1 ? new Color(226, 176, 116) : new Color(232, 200, 140);
+            PixelFont.Draw(_sb, PixelFont.Clip(parts[0], lw - 74), lx + 9, ey + 2, nameCol);
             if (parts.Length > 1)
-                PixelFont.Draw(_sb, parts[1], lx + 9, ey + 14, new Color(184, 174, 156));
+                PixelFont.Draw(_sb, PixelFont.Clip(parts[1], lw - 74), lx + 9, ey + 14,
+                    mk == 2 ? new Color(124, 118, 108) : new Color(184, 174, 156));
+            if (mk != 0)
+            {
+                string mtag = mk == 2 ? "已排除" : "存疑";
+                PixelFont.Draw(_sb, mtag, lx + lw - 8 - PixelFont.Measure(mtag), ey + 2,
+                    mk == 2 ? new Color(126, 150, 132) : new Color(216, 164, 104));
+            }
+            if (parts[0] == FakeClue)
+            {
+                string qtag = "待核";
+                PixelFont.Draw(_sb, qtag, lx + 9 + PixelFont.Measure(PixelFont.Clip(parts[0], lw - 74)) + 6, ey + 2, new Color(150, 130, 96));
+            }
             if (_clueOwner.TryGetValue(parts[0], out var owner))
             {
                 string tag = "→ " + owner;
@@ -969,10 +1061,10 @@ public partial class Game1 : Game
         // 提示行
         string verdictTip = PressCount >= 3 ? "   Enter 交卷" : "";
         string tip = _linking ? "上下 选人   空格 挂上   Esc 取消"
-            : focusClue ? "上下 选反常   C 挂到人身上   Tab 切栏   J 关上"
+            : focusClue ? "上下 选反常   ←→ 标存疑/排除   L 挂到人身上   Tab 切栏   J 关上"
             : _caseFocus == 2 ? "上下 选段   左右 挪位置   Tab 切栏   J 关上"
             : "上下 选人   左右 标状态   Tab 切栏   J 关上";
-        if (_caseMsg != null)
+        if (_caseMsg != null && !_demoCycle)
         {
             var col = _caseMsgBad ? new Color(216, 122, 102) : new Color(152, 202, 152);
             var lines = PixelFont.Wrap(_caseMsg, w - 28);
@@ -1154,10 +1246,20 @@ public partial class Game1 : Game
         _sb.Draw(_px, new Rectangle(8, 28, sw + 12, 18), new Color(0, 0, 0, 110));
         PixelFont.Draw(_sb, sub, 14, 30, new Color(206, 186, 140));
 
-        string ab = "R 回溯   C 共鸣   Q 扫描   G 重影";
-        int aw2 = PixelFont.Measure(ab);
-        _sb.Draw(_px, new Rectangle(8, VH - 28, aw2 + 12, 18), new Color(0, 0, 0, 120));
-        PixelFont.Draw(_sb, ab, 14, VH - 26, new Color(176, 194, 210));
+        if (_evidence.Count > 0)
+        {
+            string ab = "R 回溯   C 共鸣   Q 扫描   G 重影";
+            int aw2 = PixelFont.Measure(ab);
+            _sb.Draw(_px, new Rectangle(8, VH - 28, aw2 + 12, 18), new Color(0, 0, 0, 120));
+            PixelFont.Draw(_sb, ab, 14, VH - 26, new Color(176, 194, 210));
+        }
+        else
+        {
+            string ab = "WASD 走   空格 走近看";
+            int aw2 = PixelFont.Measure(ab);
+            _sb.Draw(_px, new Rectangle(8, VH - 28, aw2 + 12, 18), new Color(0, 0, 0, 120));
+            PixelFont.Draw(_sb, ab, 14, VH - 26, new Color(208, 196, 170));
+        }
 
         if (_showCase) { DrawCase(); return; }
         if (_talkNpc != null) { DrawTalk(); return; }
@@ -1195,7 +1297,14 @@ public partial class Game1 : Game
             foreach (var (id, pos) in _npcs)
                 if (Vector2.Distance(_heroPos, pos) < 72f && Interact.Npcs.TryGetValue(id, out var n0))
                     near = n0.Name;
-            string hint = near != null ? $"空格 问 {near}" : "WASD 走    空格 看    J 案卷";
+            string hint = near != null ? $"空格 问 {near}"
+                : Stage switch
+                {
+                    0 => "先看遗体 · 空格 看",
+                    1 => "用 R/C/Q/G 拿关键证物",
+                    2 => "找人问话 · 对质满 4 条",
+                    _ => "J 案卷 · Enter 交卷"
+                };
             int hw = PixelFont.Measure(hint);
             PixelFont.DrawOutline(_sb, hint, 632 - hw, 340, new Color(224, 208, 168), new Color(0, 0, 0, 200));
         }
@@ -1393,5 +1502,7 @@ public partial class Game1 : Game
             if (ft != null)
                 _sb.Draw(ft, PropRect(pr, ft, cx, cy), _tint);
         }
+
+        DrawDrift();
     }
 }

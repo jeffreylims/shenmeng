@@ -16,7 +16,7 @@ public static class Program
         bool noNarr = false, doSave = false;
         string confront = null, ending = null, ability = null;
         int stable = -1;
-        bool selftest = false, caseEmpty = false;
+        bool selftest = false, caseEmpty = false, brief = false, dreamMap = false, demoCycle = false;
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--shot" && i + 1 < args.Length) shot = args[++i];
@@ -34,6 +34,9 @@ public static class Program
             else if (args[i] == "--stable" && i + 1 < args.Length) stable = int.Parse(args[++i]);
             else if (args[i] == "--selftest") selftest = true;
             else if (args[i] == "--caseempty") caseEmpty = true;
+            else if (args[i] == "--brief") brief = true;
+            else if (args[i] == "--map") dreamMap = true;
+            else if (args[i] == "--cycle") demoCycle = true;
         }
         if (selftest)
         {
@@ -41,7 +44,7 @@ public static class Program
             g.Run();
             return;
         }
-        using var game = new Game1(shot, frames, scene, talk, caseFile, at, walk, noNarr, doSave, confront, ending, ability, stable, false, caseEmpty);
+        using var game = new Game1(shot, frames, scene, talk, caseFile, at, walk, noNarr, doSave, confront, ending, ability, stable, false, caseEmpty, brief, dreamMap, demoCycle);
         game.Run();
     }
 }

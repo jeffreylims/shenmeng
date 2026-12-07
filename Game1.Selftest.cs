@@ -116,6 +116,53 @@ public partial class Game1
         LoadGame();
         Chk("旧档 · 缺 stable 按 100 初始化", Dream.Stable == 100);
 
+        // 8) 伪线索：系统不判真假，标记由玩家写
+        _evidence.Clear(); _clues.Clear(); _clueMark.Clear(); _clueOwner.Clear();
+        SeedFakeClue();
+        Chk("伪线索 · 开局入案一条", _clues.Count > 0 && _clues[0].StartsWith(FakeClue));
+        Chk("伪线索 · 系统不自动标真假", !_clueMark.ContainsKey(FakeClue));
+        _caseFocus = 0; _clueSel = 0;
+        CycleClueMark(1);
+        Chk("伪线索 · 玩家可标存疑", _clueMark[FakeClue] == 1);
+        CycleClueMark(1);
+        Chk("伪线索 · 可升级为已排除", _clueMark[FakeClue] == 2);
+        CycleClueMark(1);
+        Chk("伪线索 · 再按回到未标", !_clueMark.ContainsKey(FakeClue) || _clueMark[FakeClue] == 0);
+        _clueMark[FakeClue] = 2;
+
+        // 9) 反面物证：四类凑齐才拼回被删的那一页
+        _evidence.Clear(); _clues.Clear(); _clueOwner.Clear();
+        foreach (var e in new[] { "EV_COAT", "EV_WATCH", "EV_PHOTO" }) { _evidence.Add(e); AfterEvidence(); }
+        Chk("反面物证 · 缺一件不追加", !_clues.Any(c => c.StartsWith(ReverseClue)));
+        _evidence.Add("EV_OIL"); AfterEvidence();
+        Chk("反面物证 · 四类齐才追加", _clues.Any(c => c.StartsWith(ReverseClue)));
+
+        // 10) 轮回：保留佐证与标记，只重置漂移与伪线索标记
+        _evidence.Add("EV_CHAIR");
+        _evidence.Add("EV_BOAT");
+        int seed0 = _driftSeed;
+        _clueMark[FakeClue] = 1;
+        NextLayer("醒了，但案子还在");
+        Chk("轮回 · 已入案佐证保留", _evidence.Contains("EV_CHAIR") && _evidence.Contains("EV_BOAT"));
+        Chk("轮回 · 关键链保留", _evidence.Contains("EV_OIL") && _evidence.Contains("EV_PHOTO"));
+        Chk("轮回 · 伪线索标记被重置", !_clueMark.ContainsKey(FakeClue));
+        Chk("轮回 · 漂移 seed 换新", _driftSeed != seed0);
+        Chk("轮回 · 层数 +1", _layer >= 2);
+        Chk("轮回 · 不清空案卷线索", _clues.Any(c => c.StartsWith(ReverseClue)));
+
+        // 11) 目标卡阶段推进
+        _evidence.Clear(); _briefing = false;
+        Chk("目标卡 · 开局是看遗体", Stage == 0);
+        _evidence.Add("EV_BODY");
+        Chk("目标卡 · 看过遗体进第二阶段", Stage == 1);
+        _evidence.Add("EV_WICK"); _evidence.Add("EV_PILL");
+        Chk("目标卡 · 缺一件仍第二阶段", Stage == 1);
+        _evidence.Add("EV_WINDOW");
+        Chk("目标卡 · 三件齐进对质阶段", Stage == 2);
+        _confronted.Clear(); _clueOwner.Clear();
+        foreach (var t in new[] { "霍尔曼|1", "霍尔曼|2", "内德|1", "内德|2" }) _confronted.Add(t);
+        Chk("目标卡 · 对质满 4 进交卷", Stage == 3);
+
         try { File.Delete(SavePath); } catch { }
         Console.WriteLine(fail == 0 ? "FAILS:0" : $"FAILS:{fail}");
         return fail;
