@@ -72,18 +72,21 @@ public partial class Game1 : Game
     readonly bool _selftest;
     readonly bool _caseEmpty;
     readonly bool _demoBrief, _demoMap, _demoCycle, _demoChoice;
-    readonly string _demoOutcome;
+    readonly string _demoOutcome, _demoCut;
+    readonly bool _demoRecord;
     string _at;
     Vector2 _walkDir = Vector2.Zero;
     public Game1(string shotPath = null, int shotFrames = 0, string startScene = "village", bool demoTalk = false,
         bool demoCase = false, string at = null, string walk = null, bool noNarr = false, bool doSave = false, string demoConfront = null, string demoEnding = null,
-        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null)
+        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false)
     {
         _demoBrief = demoBrief;
         _demoMap = demoMap;
         _demoCycle = demoCycle;
         _demoChoice = demoChoice;
         _demoOutcome = demoOutcome;
+        _demoCut = demoCut;
+        _demoRecord = demoRecord;
         _caseEmpty = caseEmpty;
         _demoAbility = demoAbility;
         _demoStable = demoStable;
@@ -142,6 +145,7 @@ public partial class Game1 : Game
 
         var root = RootDir();
         Px.Load(GraphicsDevice, root);
+        LoadCuts();
 
         Data.Load(Path.Combine(root, "assets/data.json"));
         Props.Load(Path.Combine(root, "assets/props.json"));
@@ -166,7 +170,7 @@ public partial class Game1 : Game
             if (!LoadGame())
             {
                 SeedFakeClue();
-                StartBriefing();
+                PlayCut("intro", "briefing");
             }
         }
         if (_selftest) SeedFakeClue();
@@ -207,6 +211,8 @@ public partial class Game1 : Game
         if (_demoTalk) TryInteract();
         if (_demoBrief) { SeedFakeClue(); StartBriefing(); _briefT = 1.2f; }
         if (_demoMap) _dreamMap = true;
+        if (_demoCut != null) { PlayCut(_demoCut); _cutT = 0.9f; }
+        if (_demoRecord) { SeedFakeClue(); _showCase = true; _caseFocus = 3; _choice = _startScene == "nofold" ? -1 : 0; }
         if (_demoChoice || _demoOutcome != null)
         {
             _verdict = 1; _showEnding = true; _showCase = false;
@@ -345,6 +351,12 @@ public partial class Game1 : Game
         UpdateGuidance(dt);
         UpdateLayerToast(dt);
         bool pressedEnter = kb.IsKeyDown(Keys.Enter) && !_prevKb.IsKeyDown(Keys.Enter);
+        if (UpdateCut(dt, pressedSpace, pressedEnter))
+        {
+            _prevKb = kb;
+            base.Update(gt);
+            return;
+        }
         if (_briefing)
         {
             if (pressedSpace || pressedEnter || prsM) _briefing = false;
@@ -382,7 +394,7 @@ public partial class Game1 : Game
             }
             else if (_verdict == 1 && _choice < 0)
             {
-                if (pressedEnter || pressedSpace) { _choiceOpen = true; _choiceSel = 0; }
+                if (pressedEnter || pressedSpace) PlayCut("pier", "choice");
             }
             else if (pressedEnter || pressedSpace) { _showEnding = false; _showCase = false; }
             base.Update(gt);
@@ -410,7 +422,7 @@ public partial class Game1 : Game
             bool rt = kb.IsKeyDown(Keys.Right) && !_prevKb.IsKeyDown(Keys.Right);
             bool tab = kb.IsKeyDown(Keys.Tab) && !_prevKb.IsKeyDown(Keys.Tab);
             bool linkC = kb.IsKeyDown(Keys.L) && !_prevKb.IsKeyDown(Keys.L);
-            if (tab) _caseFocus = (_caseFocus + 1) % 3;
+            if (tab) _caseFocus = (_caseFocus + 1) % 4;
 
             if (_caseFocus == 0)
             {
@@ -691,12 +703,15 @@ public partial class Game1 : Game
         DrawFirstSight();
         DrawAbilityFx();
         DrawHud();
-        DrawGuide();
-        DrawObjectiveCard();
-        DrawLayerToast();
-        DrawDreamMap();
-        DrawBriefing();
-        DrawAwake();
+        if (_cutKey == null)
+        {
+            DrawGuide();
+            DrawObjectiveCard();
+            DrawLayerToast();
+            DrawDreamMap();
+            DrawBriefing();
+            DrawAwake();
+        }
         _sb.End();
 
         GraphicsDevice.SetRenderTarget(null);
@@ -991,6 +1006,13 @@ public partial class Game1 : Game
         string head = $"{(_layer > 1 ? $"第{_layer}层 · 醒了，案子还在" : "第一夜")} · 已对质 {PressCount}/4 · 反面 {ReverseCount}/4 · 灯 {Dream.LampLeft} 次";
         PixelFont.Draw(_sb, head, x + w - 14 - PixelFont.Measure(head), y + 8, new Color(150, 138, 114));
 
+        if (_caseFocus == 3)
+        {
+            DrawRecordPage(x, y, w, h);
+            PixelFont.Draw(_sb, "Tab 切回反常   J 关上", x + 14, y + h - 22, new Color(146, 136, 120));
+            return;
+        }
+
         // 左栏：反常
         int lx = x + 14, lw = 286;
         bool focusClue = _caseFocus == 0;
@@ -1259,6 +1281,7 @@ public partial class Game1 : Game
     void DrawHud()
     {
         if (!PixelFont.Ready) return;
+        if (_cutKey != null) { DrawCut(); return; }
         if (_showEnding) { DrawEnding(); return; }
 
         string title = SceneTitle();
@@ -1445,6 +1468,24 @@ public partial class Game1 : Game
                     var d = Px.Get(Px.Decor, hv % 2 == 0 ? "tuft0" : "tuft1");
                     if (d != null)
                         _sb.Draw(d, new Rectangle(x * T - cx, y * T - cy, T, T), _tint);
+                }
+            }
+        }
+
+        // 海面浪线：礁石滩的水格上撒几道浪，别是一整片空灰
+        if (_scene == "island")
+        {
+            for (int y = y0; y < y1; y++)
+            {
+                for (int x = x0; x < x1; x++)
+                {
+                    if (_map.At(x, y) != '~') continue;
+                    int hv = Math.Abs(x * 47 + y * 71 + 3);
+                    if (hv % 6 != 0) continue;
+                    var wv = Px.Get(Px.Decor, "wave");
+                    if (wv != null)
+                        _sb.Draw(wv, new Rectangle(x * T - cx, y * T - cy + (hv % 5) * 3, T, 16),
+                            _tint * 0.9f);
                 }
             }
         }

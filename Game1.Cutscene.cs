@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace 深梦物语;
+
+partial class Game1
+{
+    readonly Dictionary<string, Texture2D> _cuts = new();
+    readonly HashSet<string> _cutSeen = new();
+    string _cutKey;
+    string _cutNext;
+    float _cutT;
+    const float CutHold = 1.9f;
+
+    void LoadCuts()
+    {
+        foreach (var f in new[] { "cut_intro", "cut_light", "cut_pier" })
+        {
+            try
+            {
+                using var fs = File.OpenRead(Path.Combine(RootDir(), "assets/px2/fx", f + ".png"));
+                _cuts[f] = Texture2D.FromStream(GraphicsDevice, fs);
+            }
+            catch (Exception e) { Console.WriteLine($"cut {f} fail: {e.Message}"); }
+        }
+    }
+
+    void PlayCut(string key, string then = null)
+    {
+        if (!_cuts.ContainsKey(key)) key = "cut_" + key;
+        if (!_cuts.ContainsKey(key)) { if (then != null) RunCutNext(then); return; }
+        _cutKey = key;
+        _cutNext = then;
+        _cutT = 0f;
+        _cutSeen.Add(key);
+    }
+
+    void RunCutNext(string then)
+    {
+        if (then == "briefing") StartBriefing();
+        else if (then == "choice") { _verdict = 1; _showEnding = true; _choiceOpen = true; _choiceSel = 0; }
+    }
+
+    bool UpdateCut(double dt, bool pressedSpace, bool pressedEnter)
+    {
+        if (_cutKey == null) return false;
+        if (_shotPath != null && _demoCut != null) return true;   // 出图时定格
+        _cutT += (float)dt;
+        if (pressedSpace || pressedEnter) _cutT = Math.Max(_cutT, CutHold - 0.35f);
+        if (_cutT >= CutHold)
+        {
+            var then = _cutNext;
+            _cutKey = null;
+            _cutNext = null;
+            if (then != null) RunCutNext(then);
+        }
+        return true;
+    }
+
+    void DrawCut()
+    {
+        if (_cutKey == null) return;
+        var tex = _cuts[_cutKey];
+        // 淡入 0.55s / 定格 / 淡出 0.55s
+        float a = MathF.Min(1f, _cutT / 0.55f);
+        a = MathF.Min(a, (CutHold - _cutT) / 0.55f);
+        a = Math.Clamp(a, 0f, 1f);
+        _sb.Draw(tex, new Rectangle(0, 0, VW, VH), Color.White * a);
+        _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(0, 0, 0, (int)(255 * (1 - a))));
+        if (_cutT > 0.7f && a > 0.5f)
+            PixelFont.Draw(_sb, "空格 跳过", VW - 84, VH - 26, new Color(150, 150, 150, (int)(150 * a)));
+    }
+}

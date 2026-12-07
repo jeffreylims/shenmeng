@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
@@ -189,6 +190,24 @@ public partial class Game1
         Chk("纵深 · 远处更小", Depth.Scale(160f, camY, VH) < Depth.Scale(320f, camY, VH));
         Chk("纵深 · 远处更淡", Depth.Alpha(160f, camY, VH) < Depth.Alpha(320f, camY, VH));
         Chk("纵深 · 缩放不出界", Depth.Scale(-200f, camY, VH) >= 0.80f && Depth.Scale(900f, camY, VH) <= 1.20f);
+
+        // 15) 素材入库：物件 kind 都能找到贴图（含 ghost）
+        Chk("素材 · 过场三张已载入", _cuts.Count == 3);
+        var kinds = new HashSet<string>();
+        foreach (var o in Data.Objects) if (!string.IsNullOrEmpty(o.kind)) kinds.Add(o.kind);
+        int miss = 0;
+        foreach (var k in kinds)
+        {
+            if (Px.Get(Px.Objs, ObjKind(k)) == null && Px.Get(Px.Props, k) == null) miss++;
+        }
+        Chk($"素材 · 物件贴图不缺（26 类，缺 {miss}）", miss == 0);
+        Chk("素材 · ghost 有图", Px.Get(Px.Objs, "ghost") != null);
+
+        // 16) 记忆埋点：案卷末页存在，折角跟抉择走
+        Chk("埋点 · 记录页有 4 行", RecordLines.Length == 4);
+        _choice = 0; Chk("埋点 · 告诉后折角平整", !RecordFolded);
+        _choice = 1; Chk("埋点 · 瞒下后折角已折", RecordFolded);
+        _choice = -1;
 
         try { File.Delete(SavePath); } catch { }
         Console.WriteLine(fail == 0 ? "FAILS:0" : $"FAILS:{fail}");

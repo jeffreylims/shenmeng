@@ -130,3 +130,11 @@ Windows 上装 .NET 8 SDK 后 `dotnet build -c Release && dotnet run -c Release`
 - `Depth`：远处人小且淡（0.84）、近处大且实（1.16），脚底对齐地面。
 - `tools/shade_sprites.py` 给 obj 22 张、decor 11 张、boat/reef/corpse/coat 补明暗；lint 135 FAILS:0。
 - 自测 50 项 FAILS:0；截图见 `docs/px/`，记录见 `docs/BUILD-结局抉择与前景-v12.md`。
+
+## v13 · 修素材入库 + 过场画 + 记忆埋点
+
+- 修 `.gitignore`：`assets/px2/obj/` 反选放行，22 张小物件贴图已进仓库（clean clone 复核）。
+- 三张 640×360 过场：入梦海底仰视（新开局）、灯灭瞬间（首次回溯拿灯芯）、汤姆海边（真相页后），1.9 秒淡入淡出、空格跳过。
+- 案卷第 4 页「不属于本案的记录」：四行时间执念与没说出口的话，折角随抉择（瞒下=折、告诉=平）。
+- 14 张头像改为帧表裁切同源，`_tense` 压暗加眉线；礁石滩补浪线。
+- 自测 56 项 FAILS:0，lint 136 张 FAILS:0；记录见 `docs/BUILD-素材入库与过场-v13.md`。
