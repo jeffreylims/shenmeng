@@ -7,7 +7,7 @@ from PIL import Image
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 RULES = [
     ("assets/px2/tiles", 20),
-    ("assets/px2/chars", 20),
+    ("assets/px2/chars", 36),   # LPC 64px 素材：多色阶，单帧仍限色
     ("assets/px2/props", 26),
     ("assets/px2/obj", 26),
 ]

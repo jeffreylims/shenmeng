@@ -598,7 +598,10 @@ public partial class Game1 : Game
         for (int y = 0; y < _map.H; y++)
             for (int x = 0; x < _map.W; x++)
                 if (_map.At(x, y) == 'w')
-                    _lights.Add((new Vector2(x * T + T / 2f, y * T + T / 2f + 18), 78f, false));
+                {
+                    bool lit = !_map.IsRoom;   // 夜里住户的窗是暖的
+                    _lights.Add((new Vector2(x * T + T / 2f, y * T + T / 2f + 18), lit ? 96f : 78f, lit));
+                }
         // 火与灯机：暖光
         foreach (var pr in Props.All)
         {
@@ -642,7 +645,7 @@ public partial class Game1 : Game
             if (dim)
             {
                 float k = 1f - Dream.Stable / 20f;
-                _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(2, 4, 9) * (0.62f + 0.22f * k));
+                _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(2, 4, 9) * (0.5f + 0.22f * k));
             }
             _sb.End();
             _sb.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp);
@@ -756,7 +759,7 @@ public partial class Game1 : Game
         Console.WriteLine("shot -> " + path);
     }
 
-    static readonly Color Night = new(158, 168, 200);
+    static readonly Color Night = new(172, 180, 208);
     Color _tint = Night;
     readonly HashSet<string> _missing = new();
 
@@ -1231,29 +1234,42 @@ public partial class Game1 : Game
     {
         var n = _talkNpc;
         var ts = n.topics ?? new List<Topic>();
-        var say = PixelFont.Wrap(n.say, 420);
-        var body = _talkText != null ? PixelFont.Wrap(_talkText, 420) : null;
-        int h = 176;
-        int x = 96, w = 448;
-        int y = 306 - h;
+        int h = 176, x = 24, w = 592, y = 306 - h;
+        int tx = x + 156, tw2 = 592 - 156 - 14;
+        var say = PixelFont.Wrap(n.say, tw2);
+        var body = _talkText != null ? PixelFont.Wrap(_talkText, tw2) : null;
+
         _sb.Draw(_px, new Rectangle(x, y, w, h), new Color(14, 12, 10, 244));
         _sb.Draw(_px, new Rectangle(x, y, w, 1), new Color(198, 164, 98, 210));
         _sb.Draw(_px, new Rectangle(x, y, 1, h), new Color(198, 164, 98, 80));
         _sb.Draw(_px, new Rectangle(x + w - 1, y, 1, h), new Color(198, 164, 98, 80));
 
-        PixelFont.Draw(_sb, n.name, x + 12, y + 8, new Color(236, 214, 160));
+        // 立绘：左栏 128×160，暗底 + 暖边，稳定度低时压冷并加一道红边
+        var pw = 132; var ph = 160;
+        _sb.Draw(_px, new Rectangle(x + 8, y + 8, pw, ph), new Color(9, 8, 7, 255));
+        _sb.Draw(_px, new Rectangle(x + 8, y + 8, pw, 1), new Color(120, 104, 74, 190));
+        _sb.Draw(_px, new Rectangle(x + 8, y + 8 + ph - 1, pw, 1), new Color(60, 54, 42, 190));
+        var tone = Dream.Stable < 50 ? new Color(178, 184, 200) : new Color(226, 226, 220);
+        if (Px.PortraitHi.TryGetValue(n.id, out var ph2))
+            _sb.Draw(ph2, new Rectangle(x + 10, y + 10, pw - 4, ph - 4), tone);
+        else if (Px.Portrait.TryGetValue(n.id, out var pl))
+            _sb.Draw(pl, new Rectangle(x + 34, y + 56, 64, 64), tone);
+        if (Dream.Stable < 50)
+            _sb.Draw(_px, new Rectangle(x + 8 + pw - 1, y + 8, 2, ph), new Color(122, 40, 34, 190));
+
+        PixelFont.Draw(_sb, n.name, tx, y + 8, new Color(236, 214, 160));
         if (!string.IsNullOrEmpty(n.role))
-            PixelFont.Draw(_sb, n.role, x + 14 + PixelFont.Measure(n.name), y + 8, new Color(152, 142, 122));
+            PixelFont.Draw(_sb, n.role, tx + 8 + PixelFont.Measure(n.name), y + 8, new Color(152, 142, 122));
 
         int cy = y + 26;
-        foreach (var l in say) { PixelFont.Draw(_sb, l, x + 12, cy, new Color(202, 194, 178)); cy += 15; }
+        foreach (var l in say) { PixelFont.Draw(_sb, l, tx, cy, new Color(202, 194, 178)); cy += 15; }
         cy += 6;
-        _sb.Draw(_px, new Rectangle(x + 12, cy, w - 24, 1), new Color(110, 100, 84, 150));
+        _sb.Draw(_px, new Rectangle(tx, cy, tw2, 1), new Color(110, 100, 84, 150));
         cy += 7;
 
         if (_talkText != null)
         {
-            foreach (var l in body) { PixelFont.Draw(_sb, l, x + 12, cy, new Color(246, 240, 226)); cy += 15; }
+            foreach (var l in body) { PixelFont.Draw(_sb, l, tx, cy, new Color(246, 240, 226)); cy += 15; }
             PixelFont.Draw(_sb, "空格 返回", x + w - 80, y + h - 20, new Color(146, 136, 118));
             return;
         }
@@ -1267,15 +1283,15 @@ public partial class Game1 : Game
             bool sel = i == _talkSel;
             if (sel)
             {
-                _sb.Draw(_px, new Rectangle(x + 10, cy - 3, w - 20, 18), new Color(on ? 62 : 32, on ? 53 : 30, on ? 31 : 26, 210));
-                _sb.Draw(_px, new Rectangle(x + 10, cy - 3, 2, 18), new Color(200, 166, 100, 235));
+                _sb.Draw(_px, new Rectangle(x + 152, cy - 3, w - 166, 18), new Color(on ? 62 : 32, on ? 53 : 30, on ? 31 : 26, 210));
+                _sb.Draw(_px, new Rectangle(x + 152, cy - 3, 2, 18), new Color(200, 166, 100, 235));
             }
             var col = on ? new Color(238, 230, 212) : new Color(118, 112, 102);
-            PixelFont.Draw(_sb, ts[i].label, x + 18, cy, col);
+            PixelFont.Draw(_sb, ts[i].label, x + 160, cy, col);
             if (!on) PixelFont.Draw(_sb, "缺证据", x + w - 58, cy, new Color(152, 92, 78));
             cy += 19;
         }
-        PixelFont.Draw(_sb, "上下 选   Enter 问   Esc 走开", x + 12, y + h - 20, new Color(146, 136, 118));
+        PixelFont.Draw(_sb, "上下 选   Enter 问   Esc 走开", tx, y + h - 20, new Color(146, 136, 118));
     }
 
     void DrawHud()
@@ -1358,6 +1374,8 @@ public partial class Game1 : Game
         }
     }
 
+    static readonly (int x, int y)[] Chimneys = { (37, 13), (49, 13), (61, 13) };
+
     void DrawWorld()
     {
         var cam = _cam;
@@ -1377,6 +1395,14 @@ public partial class Game1 : Game
                 if (tex == null) { _missing.Add(name); continue; }
                 _sb.Draw(tex, new Rectangle(x * T - cx, y * T - cy, T, T), _tint);
             }
+        }
+
+        if (_scene == "village")
+        {
+            var ch = Px.Get(Px.Decor, "chimney");
+            if (ch != null)
+                foreach (var (px, py) in Chimneys)
+                    _sb.Draw(ch, new Rectangle(px * T - cx + 2, py * T - cy, 28, 52), _tint);
         }
 
         for (int y = y0; y < y1; y++)
@@ -1569,9 +1595,9 @@ public partial class Game1 : Game
             _sb.Draw(_px, new Rectangle(sx - 4, sy - 2, 9, 3), new Color(sh, 190));
 
             float ds2 = Depth.Scale(a.pos.Y, cy, VH);
-            int dw = (int)(32 * ds2), dh = (int)(48 * ds2);
-            _sb.Draw(tex, new Rectangle(sx - dw / 2, sy - dh, dw, dh),
-                     new Rectangle(col * 32, row * 48, 32, 48),
+            int dw = (int)(64 * ds2), dh = (int)(64 * ds2);
+            _sb.Draw(tex, new Rectangle(sx - dw / 2, sy - dh + (int)(6 * ds2), dw, dh),
+                     new Rectangle(col * 64, row * 64, 64, 64),
                      _tint * Depth.Alpha(a.pos.Y, cy, VH));
         }
         for (; fi < furn.Count; fi++)

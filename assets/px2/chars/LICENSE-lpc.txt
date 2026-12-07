@@ -1,0 +1,16 @@
+人物帧素材来源与许可
+====================
+
+`assets/px2/chars/player.png`、`holman.png`、`cole.png`、`ned.png`、`betty.png`、
+`kayla.png`、`tom.png` 由 Universal LPC Spritesheet Character Generator 的分层素材
+（body / eyes / hair / torso / legs / feet / hat / beard）程序化合成，脚本见
+`tools/compose_lpc.py`。
+
+- 项目：Universal LPC Spritesheet Character Generator
+  https://github.com/sanderfrenken/Universal-LPC-Spritesheet-Character-Generator
+- 许可：Liberated Pixel Cup 素材，CC-BY-SA 3.0 / GPL 3.0（以仓库内各分层目录的
+  LICENSE 为准；其中部分层为 CC0）
+- 我们做的改动：合成、裁成 4 向 × 4 帧、统一压饱和与降亮度。
+- 结论：这 7 张合成帧表按 CC-BY-SA 3.0 使用，需保留本说明；游戏其余素材不受影响。
+
+立绘（`assets/px2/portraits/hi/*.png`）由本项目用图像生成模型产出，不来自上述素材库。

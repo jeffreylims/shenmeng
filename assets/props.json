@@ -421,5 +421,32 @@
   "w": 2,
   "h": 2,
   "solid": true
+ },
+ {
+  "kind": "sign_tavern",
+  "room": "village",
+  "x": 34,
+  "y": 19,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "sign_store",
+  "room": "village",
+  "x": 46,
+  "y": 19,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "sign_kayla",
+  "room": "village",
+  "x": 58,
+  "y": 19,
+  "w": 1,
+  "h": 1,
+  "solid": false
  }
 ]

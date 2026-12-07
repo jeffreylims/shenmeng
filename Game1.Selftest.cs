@@ -203,6 +203,19 @@ public partial class Game1
         Chk($"素材 · 物件贴图不缺（26 类，缺 {miss}）", miss == 0);
         Chk("素材 · ghost 有图", Px.Get(Px.Objs, "ghost") != null);
 
+        // 15b) 人物：LPC 64px 四向帧表 + 七人立绘在位
+        int badFrame = 0;
+        foreach (var id in new[] { "player", "holman", "cole", "ned", "betty", "kayla", "tom" })
+        {
+            var t = Px.Get(Px.Chars, id);
+            if (t == null || t.Width != 256 || t.Height != 256) badFrame++;
+        }
+        Chk($"人物 · 七人帧表为 4×4 的 64px（异常 {badFrame}）", badFrame == 0);
+        int noArt = 0;
+        foreach (var id in new[] { "player", "holman", "cole", "ned", "betty", "kayla", "tom" })
+            if (Px.Get(Px.PortraitHi, id) == null) noArt++;
+        Chk($"立绘 · 七人半身像已载入（缺 {noArt}）", noArt == 0);
+
         // 16) 记忆埋点：案卷末页存在，折角跟抉择走
         Chk("埋点 · 记录页有 4 行", RecordLines.Length == 4);
         _choice = 0; Chk("埋点 · 告诉后折角平整", !RecordFolded);
