@@ -17,3 +17,6 @@ Content/obj/
 # 系统垃圾
 .DS_Store
 Thumbs.db
+
+# 资源目录下的编译中间件
+assets/**/obj/
