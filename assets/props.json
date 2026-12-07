@@ -1,0 +1,425 @@
+[
+ {
+  "kind": "shelf",
+  "room": "room_tavern",
+  "x": 1,
+  "y": 1,
+  "w": 3,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "fireplace",
+  "room": "room_tavern",
+  "x": 15,
+  "y": 1,
+  "w": 3,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "lamp",
+  "room": "room_tavern",
+  "x": 5,
+  "y": 2,
+  "w": 1,
+  "h": 2,
+  "solid": false
+ },
+ {
+  "kind": "lamp",
+  "room": "room_tavern",
+  "x": 12,
+  "y": 2,
+  "w": 1,
+  "h": 2,
+  "solid": false
+ },
+ {
+  "kind": "counter",
+  "room": "room_tavern",
+  "x": 5,
+  "y": 5,
+  "w": 5,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "table",
+  "room": "room_tavern",
+  "x": 3,
+  "y": 7,
+  "w": 2,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "table",
+  "room": "room_tavern",
+  "x": 8,
+  "y": 8,
+  "w": 2,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "table",
+  "room": "room_tavern",
+  "x": 3,
+  "y": 10,
+  "w": 2,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "table",
+  "room": "room_tavern",
+  "x": 13,
+  "y": 9,
+  "w": 2,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "cabinet",
+  "room": "room_tavern",
+  "x": 17,
+  "y": 4,
+  "w": 2,
+  "h": 3,
+  "solid": true
+ },
+ {
+  "kind": "stool",
+  "room": "room_tavern",
+  "x": 5,
+  "y": 7,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "stool",
+  "room": "room_tavern",
+  "x": 8,
+  "y": 7,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "rug",
+  "room": "room_tavern",
+  "x": 4,
+  "y": 10,
+  "w": 5,
+  "h": 3,
+  "solid": false
+ },
+ {
+  "kind": "shelf",
+  "room": "room_store",
+  "x": 2,
+  "y": 2,
+  "w": 2,
+  "h": 3,
+  "solid": true
+ },
+ {
+  "kind": "shelf",
+  "room": "room_store",
+  "x": 5,
+  "y": 2,
+  "w": 2,
+  "h": 3,
+  "solid": true
+ },
+ {
+  "kind": "shelf",
+  "room": "room_store",
+  "x": 8,
+  "y": 2,
+  "w": 2,
+  "h": 3,
+  "solid": true
+ },
+ {
+  "kind": "cratebig",
+  "room": "room_store",
+  "x": 16,
+  "y": 8,
+  "w": 2,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "barrel",
+  "room": "room_store",
+  "x": 3,
+  "y": 8,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "barrel",
+  "room": "room_store",
+  "x": 4,
+  "y": 8,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "rug",
+  "room": "room_store",
+  "x": 6,
+  "y": 7,
+  "w": 5,
+  "h": 3,
+  "solid": false
+ },
+ {
+  "kind": "bed",
+  "room": "room_kayla",
+  "x": 2,
+  "y": 2,
+  "w": 2,
+  "h": 3,
+  "solid": true
+ },
+ {
+  "kind": "wardrobe",
+  "room": "room_kayla",
+  "x": 15,
+  "y": 2,
+  "w": 2,
+  "h": 3,
+  "solid": true
+ },
+ {
+  "kind": "table",
+  "room": "room_kayla",
+  "x": 8,
+  "y": 3,
+  "w": 2,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "rug",
+  "room": "room_kayla",
+  "x": 6,
+  "y": 7,
+  "w": 6,
+  "h": 3,
+  "solid": false
+ },
+ {
+  "kind": "cratebig",
+  "room": "room_kayla",
+  "x": 3,
+  "y": 9,
+  "w": 2,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "desk",
+  "room": "room_office",
+  "x": 8,
+  "y": 5,
+  "w": 3,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "chair",
+  "room": "room_office",
+  "x": 9,
+  "y": 8,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "cabinet",
+  "room": "room_office",
+  "x": 15,
+  "y": 2,
+  "w": 2,
+  "h": 3,
+  "solid": true
+ },
+ {
+  "kind": "shelf",
+  "room": "room_office",
+  "x": 2,
+  "y": 2,
+  "w": 2,
+  "h": 3,
+  "solid": true
+ },
+ {
+  "kind": "ladder",
+  "room": "room_office",
+  "x": 16,
+  "y": 8,
+  "w": 1,
+  "h": 3,
+  "solid": true
+ },
+ {
+  "kind": "rug",
+  "room": "room_office",
+  "x": 3,
+  "y": 5,
+  "w": 4,
+  "h": 3,
+  "solid": false
+ },
+ {
+  "kind": "drum",
+  "room": "room_engine",
+  "x": 3,
+  "y": 2,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "drum",
+  "room": "room_engine",
+  "x": 4,
+  "y": 2,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "drum",
+  "room": "room_engine",
+  "x": 3,
+  "y": 3,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "machine",
+  "room": "room_engine",
+  "x": 7,
+  "y": 3,
+  "w": 4,
+  "h": 3,
+  "solid": true
+ },
+ {
+  "kind": "ladder",
+  "room": "room_engine",
+  "x": 15,
+  "y": 2,
+  "w": 1,
+  "h": 3,
+  "solid": true
+ },
+ {
+  "kind": "cratebig",
+  "room": "room_engine",
+  "x": 2,
+  "y": 8,
+  "w": 2,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "cratebig",
+  "room": "room_engine",
+  "x": 15,
+  "y": 10,
+  "w": 2,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "barrel",
+  "room": "room_engine",
+  "x": 5,
+  "y": 10,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "barrel",
+  "room": "room_engine",
+  "x": 6,
+  "y": 10,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "cabinet",
+  "room": "room_engine",
+  "x": 17,
+  "y": 6,
+  "w": 1,
+  "h": 3,
+  "solid": true
+ },
+ {
+  "kind": "cratebig",
+  "room": "room_engine",
+  "x": 11,
+  "y": 11,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "counter",
+  "room": "room_store",
+  "x": 3,
+  "y": 6,
+  "w": 5,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "cratebig",
+  "room": "room_store",
+  "x": 14,
+  "y": 9,
+  "w": 2,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "shelf",
+  "room": "room_store",
+  "x": 17,
+  "y": 4,
+  "w": 2,
+  "h": 3,
+  "solid": true
+ },
+ {
+  "kind": "chair",
+  "room": "room_kayla",
+  "x": 10,
+  "y": 4,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "shelf",
+  "room": "room_kayla",
+  "x": 17,
+  "y": 7,
+  "w": 2,
+  "h": 2,
+  "solid": true
+ }
+]

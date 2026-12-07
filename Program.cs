@@ -1,0 +1,47 @@
+using System;
+using Microsoft.Xna.Framework;
+
+namespace 深梦物语;
+
+public static class Program
+{
+    [STAThread]
+    static void Main(string[] args)
+    {
+        string shot = null;
+        string scene = "village";
+        int frames = 0;
+        bool talk = false, caseFile = false;
+        string at = null, walk = null;
+        bool noNarr = false, doSave = false;
+        string confront = null, ending = null, ability = null;
+        int stable = -1;
+        bool selftest = false, caseEmpty = false;
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (args[i] == "--shot" && i + 1 < args.Length) shot = args[++i];
+            else if (args[i] == "--frames" && i + 1 < args.Length) frames = int.Parse(args[++i]);
+            else if (args[i] == "--scene" && i + 1 < args.Length) scene = args[++i];
+            else if (args[i] == "--talk") talk = true;
+            else if (args[i] == "--case") caseFile = true;
+            else if (args[i] == "--at" && i + 1 < args.Length) at = args[++i];
+            else if (args[i] == "--walk" && i + 1 < args.Length) walk = args[++i];
+            else if (args[i] == "--nonarr") noNarr = true;
+            else if (args[i] == "--save") doSave = true;
+            else if (args[i] == "--confront" && i + 1 < args.Length) confront = args[++i];
+            else if (args[i] == "--ending" && i + 1 < args.Length) ending = args[++i];
+            else if (args[i] == "--ability" && i + 1 < args.Length) ability = args[++i];
+            else if (args[i] == "--stable" && i + 1 < args.Length) stable = int.Parse(args[++i]);
+            else if (args[i] == "--selftest") selftest = true;
+            else if (args[i] == "--caseempty") caseEmpty = true;
+        }
+        if (selftest)
+        {
+            using var g = new Game1(null, 0, "room_office", false, false, null, null, true, false, null, null, null, -1, true, false);
+            g.Run();
+            return;
+        }
+        using var game = new Game1(shot, frames, scene, talk, caseFile, at, walk, noNarr, doSave, confront, ending, ability, stable, false, caseEmpty);
+        game.Run();
+    }
+}

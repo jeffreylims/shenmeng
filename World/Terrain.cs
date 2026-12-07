@@ -1,0 +1,106 @@
+using System;
+
+namespace 深梦物语;
+
+/// <summary>
+/// 字符 → 贴图名。规则照旧地图约定，但过渡只用单格贴边，不再四向乱铺。
+/// </summary>
+public static class Terrain
+{
+    public static readonly string Solid = "#%^&wxX1234T L";   // 空格无效，单独处理
+
+    public static bool IsSolid(MapData m, int x, int y)
+    {
+        char c = m.At(x, y);
+        if (c == '#' || c == '%' || c == '^' || c == '&' || c == 'w' || c == 'X') return true;
+        if (c == '1' || c == '2' || c == '3' || c == '4') return true;
+        if (c == 'T' || c == 'L') return true;
+        if (c == '~') return true;
+        if (c == 'x') return true;
+        return false;
+    }
+
+    /// <summary>返回 (tile 名, 是否地板格)。</summary>
+    public static string TileName(MapData m, int x, int y, double tt, out bool floorLayer)
+    {
+        floorLayer = false;
+        char c = m.At(x, y);
+        int h = Math.Abs(x * 7 + y * 13) % 3;
+
+        if (m.IsRoom)
+        {
+            switch (c)
+            {
+                case '.':
+                case '_': return m.Name == "room_engine" ? "floor_stone" : "floor_wood" + h;
+                case 'F': return m.Name == "room_engine" ? "floor_stone" : "floor_wood_dark";
+                case '#':
+                    if (x == 0) return "wall_left";
+                    if (x >= m.W - 1) return "wall_right";
+                    if (y >= m.H - 1) return "wall_front";
+                    return "wall_wood";
+            }
+        }
+
+        switch (c)
+        {
+            case '.': return "grass" + h;
+            case ',':
+                // 土格贴草的那一侧才带草边，草格不画边，避免两层边叠成花边
+                if (m.At(x, y - 1) == '.') return "grass_dirt_n";
+                if (m.At(x, y + 1) == '.') return "grass_dirt_s";
+                if (m.At(x - 1, y) == '.') return "grass_dirt_w";
+                if (m.At(x + 1, y) == '.') return "grass_dirt_e";
+                return "dirt" + h;
+            case 's':
+                if (m.At(x, y - 1) == '~') return "sand_water_n";
+                if (m.At(x, y + 1) == '~') return "sand_water_s";
+                if (m.At(x - 1, y) == '~') return "sand_water_w";
+                if (m.At(x + 1, y) == '~') return "sand_water_e";
+                if (m.At(x, y + 1) == '.') return "grass_sand_s";
+                return "sand0";
+            case '~': return "water0";
+            case 'r':
+                {
+                    char up = m.At(x, y - 1);
+                    if (up != 'r' && up != '~') return "cliff" + (Math.Abs(x * 3 + y * 7) % 4);
+                    return "rock" + (Math.Abs(x * 5 + y * 11) % 6);
+                }
+            case '=':
+            case 'o': return "deck" + h;
+            case 'R': return "rail";
+            case '#':
+                {
+                    char up = m.At(x, y - 1);
+                    if (up == '^' || up == '&') return "wall_eave";
+                    if (up == '#')
+                    {
+                        char up2 = m.At(x, y - 2);
+                        if (up2 == '^' || up2 == '&') return "wall_top";
+                    }
+                    return "wall_stone";
+                }
+            case '%': return "wall_stone";
+            case '^':
+                {
+                    char up = m.At(x, y - 1);
+                    char dn = m.At(x, y + 1);
+                    if (up != '^' && up != '&') return "roof_ridge";
+                    if (dn == '#' || dn == 'w' || dn == '%') return "roof_eave";
+                    return "roof_mid" + (h % 2);
+                }
+            case 'y': return "roof_side";
+            case '&': return "roof_mid" + (h % 2);
+            case 'x': return "grass" + h;
+            case 'F': return m.Name == "room_engine" ? "floor_stone" : "floor_wood" + h;
+            case 'w': return "window";
+            case 'D': return "door";
+            case 'd': return "deck0";
+            case 'e': return "door";
+        }
+        // 物件格/标记格：按邻居给一块地面，不让地图漏黑
+        if (m.At(x, y + 1) == ',' || m.At(x, y - 1) == ',') return "dirt" + h;
+        if (m.At(x, y + 1) == 's' || m.At(x, y - 1) == 's') return "sand0";
+        return "grass" + h;
+    }
+}

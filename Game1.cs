@@ -1,0 +1,1397 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+
+namespace 深梦物语;
+
+public partial class Game1 : Game
+{
+    public const int VW = Px.VW, VH = Px.VH, T = Px.T;
+
+    readonly GraphicsDeviceManager _g;
+    SpriteBatch _sb;
+    RenderTarget2D _rt;
+    Texture2D _px;
+
+    MapData _map;
+    Vector2 _heroPos;
+    Vector2 _face = new(0, 1);
+    bool _walking;
+    double _anim, _tt;
+    Vector2 _cam;
+
+    readonly List<(string id, Vector2 pos)> _npcs = new();
+    string _bubbleName = null, _bubbleText = null;
+    readonly List<string> _clues = new();
+    bool _showCase;
+    int _caseSel;
+    static readonly string[] Suspects = { "霍尔曼", "科尔", "内德", "贝蒂", "凯拉", "汤姆" };
+    static readonly string[] TlNeed = { "EV_LEDGER", "EV_WATCH", "EV_WICK", "EV_BOAT" };
+    bool TlOpen(int idx) => idx >= 0 && idx < TlNeed.Length && _evidence.Contains(TlNeed[idx]);
+    readonly int[] _susState = new int[6];   // 0 存疑 1 有嫌疑 2 已排除
+    int _clueSel, _caseFocus;               // 0 线索栏 1 人栏
+    bool _linking;
+    readonly Dictionary<string, string> _clueOwner = new();
+    string _caseMsg;
+    bool _caseMsgBad;
+    int[] _tlOrder = { 2, 0, 3, 1 };
+    int _tlSel;
+    readonly HashSet<string> _confronted = new();
+    int _press;
+    int PressCount => _confronted.Count + _clueOwner.Count(kv => Interact.Link(kv.Key)?.Owner == kv.Value);
+    int _verdict;   // 0 未交 1 对 2 错
+    NpcDef _talkNpc;
+    int _talkSel;
+    string _talkText;
+    readonly HashSet<string> _evidence = new();
+    readonly List<string> _clueEv = new();
+    readonly List<(Vector2 pos, float r, bool warm)> _lights = new();   // 平行：每条线索对应 ev
+    bool _showEnding;
+    KeyboardState _prevKb;
+
+    readonly string _startScene;
+    string _scene;
+    readonly Dictionary<string, (string scene, int sx, int sy)> _portals = new();
+    readonly Dictionary<string, Vector2> _npcHome = new();
+    readonly string _shotPath;
+    readonly int _shotFrames;
+    double _narrT = 6.0;
+    bool _narrOff;
+    int _frame;
+
+    bool _demoTalk, _demoCase, _doSave;
+    string _demoConfront;
+    string _demoEnding;
+    readonly string _demoAbility;
+    readonly int _demoStable;
+    readonly bool _selftest;
+    readonly bool _caseEmpty;
+    string _at;
+    Vector2 _walkDir = Vector2.Zero;
+    public Game1(string shotPath = null, int shotFrames = 0, string startScene = "village", bool demoTalk = false,
+        bool demoCase = false, string at = null, string walk = null, bool noNarr = false, bool doSave = false, string demoConfront = null, string demoEnding = null,
+        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false)
+    {
+        _caseEmpty = caseEmpty;
+        _demoAbility = demoAbility;
+        _demoStable = demoStable;
+        _selftest = selftest;
+        _startScene = startScene;
+        _demoTalk = demoTalk;
+        _demoCase = demoCase;
+        _at = at;
+        _narrOff = noNarr;
+        _doSave = doSave;
+        _demoConfront = demoConfront;
+        _demoEnding = demoEnding;
+        _walkDir = walk switch
+        {
+            "up" => new Vector2(0, -1), "down" => new Vector2(0, 1),
+            "left" => new Vector2(-1, 0), "right" => new Vector2(1, 0), _ => Vector2.Zero
+        };
+        _shotPath = shotPath;
+        _shotFrames = shotFrames;
+        _g = new GraphicsDeviceManager(this)
+        {
+            PreferredBackBufferWidth = 1280,
+            PreferredBackBufferHeight = 720,
+            SynchronizeWithVerticalRetrace = false
+        };
+        Content.RootDirectory = "Content";
+        IsMouseVisible = true;
+        Window.Title = "深梦物语 · 灰角灯";
+    }
+
+    protected override void Initialize()
+    {
+        Window.AllowUserResizing = false;
+        base.Initialize();
+    }
+
+    string RootDir()
+    {
+        var d = AppContext.BaseDirectory;
+        for (int i = 0; i < 6 && d != null; i++)
+        {
+            if (Directory.Exists(Path.Combine(d, "assets/px2/tiles"))) return d;
+            d = Path.GetDirectoryName(d.TrimEnd(Path.DirectorySeparatorChar));
+        }
+        return Environment.CurrentDirectory;
+    }
+
+    protected override void LoadContent()
+    {
+        _sb = new SpriteBatch(GraphicsDevice);
+        PixelFont.Load(GraphicsDevice, RootDir());
+        _rt = new RenderTarget2D(GraphicsDevice, VW, VH, false, SurfaceFormat.Color, DepthFormat.None);
+        _px = new Texture2D(GraphicsDevice, 1, 1);
+        _px.SetData(new[] { Color.White });
+        InitAbilityFx(GraphicsDevice);
+
+        var root = RootDir();
+        Px.Load(GraphicsDevice, root);
+
+        Data.Load(Path.Combine(root, "assets/data.json"));
+        Props.Load(Path.Combine(root, "assets/props.json"));
+        Interact.Load(root);
+        BuildPortals();
+        _scene = _startScene;
+        _map = MapData.Load(Path.Combine(root, "assets/maps", _scene + ".txt"), _scene);
+        _heroPos = _map.IsRoom
+            ? new Vector2(9 * T + T * 0.5f, 10 * T + T * 0.5f)
+            : new Vector2((27 + 15) * T + T * 0.5f, (22 - 1) * T + T * 0.5f);
+        BuildNpcs();
+        if (_at != null)
+        {
+            var xy = _at.Split(',');
+            _heroPos = new Vector2(int.Parse(xy[0]) * T + T * 0.5f, int.Parse(xy[1]) * T + T * 0.5f + 8);
+        }
+        _tint = _scene == "island" ? new Color(172, 178, 196)
+            : _map.IsRoom ? new Color(198, 186, 168) : Night;
+        _cam = CamTarget();
+        if (_shotPath == null && !_doSave && !_selftest) LoadGame();
+        if (_doSave) SaveGame();
+        if (_demoConfront != null)
+        {
+            _clues.Clear();
+            _clues.Add(_demoConfront + "｜看过的反常");
+            _clueOwner[_demoConfront] = "霍尔曼";
+            TryInteract();
+        }
+        if (_demoEnding != null)
+        {
+            _verdict = _demoEnding == "ok" ? 1 : 2;
+            _press = 4;
+            _showEnding = true;
+        }
+        if (_selftest)
+        {
+            int fails = Selftest();
+            Exit();
+            Environment.Exit(fails == 0 ? 0 : 1);
+            return;
+        }
+        if (_demoStable >= 0) Dream.Stable = Math.Clamp(_demoStable, 0, 100);
+        if (_demoAbility != null)
+        {
+            var ab = _demoAbility switch
+            {
+                "back" => Ability.Back, "echo" => Ability.Echo,
+                "ghost" => Ability.Ghost, _ => Ability.Scan
+            };
+            TryAbility(ab);
+            if (_demoStable >= 0) Dream.Stable = Math.Clamp(_demoStable, 0, 100);
+            _awake = false;
+            _fxT = 1.1f;
+        }
+        if (_demoTalk) TryInteract();
+        if (_caseEmpty)
+        {
+            _showCase = true;
+            _caseFocus = 2;
+        }
+        if (_demoCase)
+        {
+            _clues.Clear();
+            _clues.Add("椅子｜椅腿压痕偏了两指");
+            _clues.Add("怀表｜停在 21:40，表扣解开");
+            _clues.Add("窗栓｜内侧新划痕");
+            _clues.Add("灯芯｜新的，剪口很齐");
+            foreach (var e in new[] { "EV_CHAIR", "EV_WATCH", "EV_WINDOW", "EV_WICK" }) _evidence.Add(e);
+            _susState[3] = 2;
+            _caseSel = 0;
+            _clueOwner["椅子"] = "霍尔曼";
+            _caseMsg = "窗栓 挂不上 内德：内德整夜都在机房看表，窗是从里侧划的。";
+            _caseMsgBad = true;
+            _caseFocus = 2;
+            _tlSel = 1;
+            _showCase = true;
+        }
+        Console.WriteLine($"root={root} tiles={Px.Tiles.Count} chars={Px.Chars.Count} map={_map.W}x{_map.H} hero={_heroPos} cam={_cam}");
+    }
+
+    void BuildPortals()
+    {
+        _portals.Clear();
+        // 村口三栋房的门 → 各室内
+        _portals["village:36:20"] = ("room_tavern", 10, 11);
+        _portals["village:48:20"] = ("room_store", 10, 11);
+        _portals["village:60:20"] = ("room_kayla", 10, 11);
+        _portals["village:15:50"] = ("room_office", 10, 11);
+    }
+
+    static readonly Dictionary<string, (string scene, int sx, int sy)> RoomExit = new()
+    {
+        ["room_tavern"] = ("village", 36, 22),
+        ["room_store"] = ("village", 48, 22),
+        ["room_kayla"] = ("village", 60, 22),
+        ["room_office"] = ("village", 15, 51),
+        ["room_engine"] = ("room_office", 10, 11)
+    };
+
+    void BuildNpcs()
+    {
+        _npcs.Clear();
+        _npcHome.Clear();
+        void Add(string id, float x, float y)
+        {
+            _npcs.Add((id, new Vector2(x, y)));
+            _npcHome[id] = new Vector2(x, y);
+        }
+        if (!_map.IsRoom)
+        {
+            Add("holman", 43 * T + 16, 25 * T + 30);   // 广场中央，盯着来往的人
+            Add("cole", 36 * T + 16, 22 * T + 30);     // 酒馆门口
+            Add("betty", 48 * T + 16, 22 * T + 30);    // 杂货铺门口
+            Add("kayla", 60 * T + 16, 22 * T + 30);    // 自家门口
+            Add("tom", 25 * T + 16, 53 * T + 30);      // 栈桥，等船
+            Add("ned", 15 * T + 16, 47 * T + 30);      // 灯塔栈桥口
+        }
+        else if (_scene == "room_tavern") Add("cole", 11 * T, 8 * T);
+        else if (_scene == "room_office") Add("ned", 12 * T, 10 * T);
+        else if (_scene == "room_engine") Add("ned", 4 * T, 9 * T);
+    }
+
+    void EnterScene(string name, int sx, int sy)
+    {
+        _scene = name;
+        _map = MapData.Load(Path.Combine(RootDir(), "assets/maps", name + ".txt"), name);
+        _heroPos = new Vector2(sx * T + T * 0.5f, sy * T + T * 0.5f);
+        _tint = name == "island" ? new Color(172, 178, 196) : _map.IsRoom ? new Color(198, 186, 168) : Night;
+        _bubbleName = null;
+        _bubbleText = null;
+        _showCase = false;
+        _narrT = 6.0;
+        BuildNpcs();
+        BuildLights();
+        _cam = CamTarget();
+    }
+
+    Vector2 CamTarget()
+    {
+        // 相机是视口左上角：以人为中心，再往上留一点，看到头顶的房子
+        var want = new Vector2(_heroPos.X - VW * 0.5f, _heroPos.Y - VH * 0.5f - 26f);
+        var w = _map.W * T;
+        var h = _map.H * T;
+        return new Vector2(
+            Math.Clamp(want.X, 0f, MathF.Max(0f, w - VW)),
+            Math.Clamp(want.Y, 0f, MathF.Max(0f, h - VH)));
+    }
+
+    protected override void Update(GameTime gt)
+    {
+        double dt = gt.ElapsedGameTime.TotalSeconds;
+        _tt += dt;
+        _anim += dt;
+        if (_narrT > 0) _narrT -= dt;
+
+        var kb = Keyboard.GetState();
+        if (kb.IsKeyDown(Keys.Escape) && !_showCase) { SaveGame(); Exit(); }
+
+        bool pressedSpace = kb.IsKeyDown(Keys.Space) && !_prevKb.IsKeyDown(Keys.Space);
+        bool pressedJ = kb.IsKeyDown(Keys.J) && !_prevKb.IsKeyDown(Keys.J);
+        bool pressedF5 = kb.IsKeyDown(Keys.F5) && !_prevKb.IsKeyDown(Keys.F5);
+        bool pressedF9 = kb.IsKeyDown(Keys.F9) && !_prevKb.IsKeyDown(Keys.F9);
+        if (pressedF5) SaveGame();
+        if (pressedF9) LoadGame();
+        bool prsR = kb.IsKeyDown(Keys.R) && !_prevKb.IsKeyDown(Keys.R);
+        bool prsC = kb.IsKeyDown(Keys.C) && !_prevKb.IsKeyDown(Keys.C);
+        bool prsQ = kb.IsKeyDown(Keys.Q) && !_prevKb.IsKeyDown(Keys.Q);
+        bool prsG = kb.IsKeyDown(Keys.G) && !_prevKb.IsKeyDown(Keys.G);
+        UpdateDream(dt);
+        _prevKb = kb;
+
+        bool pressedEnter = kb.IsKeyDown(Keys.Enter) && !_prevKb.IsKeyDown(Keys.Enter);
+        if (pressedJ) { _showCase = !_showCase; _bubbleText = null; }
+
+        if (_awake)
+        {
+            if (pressedEnter || pressedSpace)
+            {
+                _awake = false;
+                _showCase = false;
+                _bubbleText = null;
+                Dream.Reset();
+                EnterScene("village", 42, 21);
+            }
+            base.Update(gt);
+            return;
+        }
+
+        if (_showEnding)
+        {
+            if (pressedEnter || pressedSpace) { _showEnding = false; _showCase = false; }
+            base.Update(gt);
+            return;
+        }
+        if (_showCase && pressedEnter)
+        {
+            _verdict = Suspects[_caseSel] == "霍尔曼" ? 1 : 2;
+            _showEnding = true;
+        }
+
+        if (_showCase)
+        {
+            bool up = kb.IsKeyDown(Keys.Up) && !_prevKb.IsKeyDown(Keys.Up);
+            bool dn = kb.IsKeyDown(Keys.Down) && !_prevKb.IsKeyDown(Keys.Down);
+            bool lf = kb.IsKeyDown(Keys.Left) && !_prevKb.IsKeyDown(Keys.Left);
+            bool rt = kb.IsKeyDown(Keys.Right) && !_prevKb.IsKeyDown(Keys.Right);
+            bool tab = kb.IsKeyDown(Keys.Tab) && !_prevKb.IsKeyDown(Keys.Tab);
+            bool linkC = kb.IsKeyDown(Keys.C) && !_prevKb.IsKeyDown(Keys.C);
+            if (tab) _caseFocus = (_caseFocus + 1) % 3;
+
+            if (_caseFocus == 0)
+            {
+                if (up) _clueSel = Math.Max(0, _clueSel - 1);
+                if (dn) _clueSel = Math.Min(Math.Max(0, _clues.Count - 1), _clueSel + 1);
+                if (linkC && _clues.Count > 0) { _linking = true; _caseFocus = 1; _caseMsg = "把这条挂到谁身上？上下选人，空格确认"; _caseMsgBad = false; }
+            }
+            else if (_caseFocus == 2)
+            {
+                int n = Interact.Timeline.Count;
+                if (n == 0) { }
+                else if (up)
+                {
+                    for (int k = _tlSel - 1; k >= 0; k--) if (TlOpen(_tlOrder[k])) { _tlSel = k; break; }
+                }
+                else if (dn)
+                {
+                    for (int k = _tlSel + 1; k < n; k++) if (TlOpen(_tlOrder[k])) { _tlSel = k; break; }
+                }
+                else if (lf && _tlSel > 0 && TlOpen(_tlOrder[_tlSel]) && TlOpen(_tlOrder[_tlSel - 1]))
+                { (_tlOrder[_tlSel - 1], _tlOrder[_tlSel]) = (_tlOrder[_tlSel], _tlOrder[_tlSel - 1]); _tlSel--; }
+                else if (rt && _tlSel < n - 1 && TlOpen(_tlOrder[_tlSel]) && TlOpen(_tlOrder[_tlSel + 1]))
+                { (_tlOrder[_tlSel + 1], _tlOrder[_tlSel]) = (_tlOrder[_tlSel], _tlOrder[_tlSel + 1]); _tlSel++; }
+            }
+            else
+            {
+                if (up) _caseSel = (_caseSel + Suspects.Length - 1) % Suspects.Length;
+                if (dn) _caseSel = (_caseSel + 1) % Suspects.Length;
+                if (!_linking)
+                {
+                    if (lf) _susState[_caseSel] = (_susState[_caseSel] + 2) % 3;
+                    if (rt) _susState[_caseSel] = (_susState[_caseSel] + 1) % 3;
+                }
+                else if (kb.IsKeyDown(Keys.Space) && !_prevKb.IsKeyDown(Keys.Space))
+                {
+                    TryLink();
+                }
+            }
+            if (kb.IsKeyDown(Keys.Escape) && !_prevKb.IsKeyDown(Keys.Escape))
+            {
+                if (_linking) { _linking = false; _caseFocus = 0; _caseMsg = null; }
+                else _showCase = false;
+            }
+        }
+        if (_talkNpc != null)
+        {
+            bool esc = kb.IsKeyDown(Keys.Escape) && !_prevKb.IsKeyDown(Keys.Escape);
+            bool up2 = kb.IsKeyDown(Keys.Up) && !_prevKb.IsKeyDown(Keys.Up);
+            bool dn2 = kb.IsKeyDown(Keys.Down) && !_prevKb.IsKeyDown(Keys.Down);
+            var ts = _talkNpc.topics ?? new List<Topic>();
+            if (_talkText != null)
+            {
+                if (pressedSpace || pressedEnter || esc) _talkText = null;
+            }
+            else if (esc) { _talkNpc = null; _cam = new Vector2(_cam.X, MathF.Round(_cam.Y - 76f)); }
+            else
+            {
+                if (up2) _talkSel = (_talkSel + ts.Count - 1) % Math.Max(1, ts.Count);
+                if (dn2) _talkSel = (_talkSel + 1) % Math.Max(1, ts.Count);
+                if ((pressedEnter || pressedSpace) && ts.Count > 0)
+                {
+                    var t = ts[Math.Min(_talkSel, ts.Count - 1)];
+                    if (TopicReady(t))
+                    {
+                        _talkText = t.text;
+                        if (t.k == "press" || t.k == "press2")
+                        {
+                            string key = _talkNpc.name + "|" + t.label;
+                            if (!_confronted.Contains(key)) _confronted.Add(key);
+                        }
+                    }
+                }
+            }
+            _prevKb = kb;
+            base.Update(gt);
+            return;
+        }
+
+        if (!_showCase)
+        {
+            if (prsR) TryAbility(Ability.Back);
+            else if (prsC) TryAbility(Ability.Echo);
+            else if (prsQ) TryAbility(Ability.Scan);
+            else if (prsG) TryAbility(Ability.Ghost);
+        }
+
+        if (pressedSpace)
+        {
+            if (_bubbleText != null) _bubbleText = null;
+            else if (!_showCase) TryInteract();
+        }
+
+        var mv = Vector2.Zero;
+        if (kb.IsKeyDown(Keys.W) || kb.IsKeyDown(Keys.Up)) mv.Y -= 1;
+        if (kb.IsKeyDown(Keys.S) || kb.IsKeyDown(Keys.Down)) mv.Y += 1;
+        if (kb.IsKeyDown(Keys.A) || kb.IsKeyDown(Keys.Left)) mv.X -= 1;
+        if (kb.IsKeyDown(Keys.D) || kb.IsKeyDown(Keys.Right)) mv.X += 1;
+
+        if (_walkDir != Vector2.Zero) mv = _walkDir;
+        _walking = mv != Vector2.Zero;
+        if (_walking)
+        {
+            mv.Normalize();
+            _face = MathF.Abs(mv.X) > MathF.Abs(mv.Y)
+                ? new Vector2(MathF.Sign(mv.X), 0)
+                : new Vector2(0, MathF.Sign(mv.Y));
+            var np = _heroPos + mv * 120f * (float)dt;
+            if (!Blocked(np)) _heroPos = np;
+        }
+
+        // 门：脚底所在格
+        int gx = (int)(_heroPos.X / T);
+        int gy = (int)((_heroPos.Y - 6) / T);
+        char doorCh = _map.At(gx, gy);
+        if (doorCh == 'd')
+        {
+            _walkDir = Vector2.Zero;
+            if (_scene == "village") EnterScene("island", 19, 23);
+            else EnterScene("village", 24, 53);
+            base.Update(gt);
+            return;
+        }
+        if (doorCh == 'e')
+        {
+            _walkDir = Vector2.Zero;
+            if (_scene == "room_office") EnterScene("room_engine", 10, 2);
+            else EnterScene("room_office", 17, 3);
+            base.Update(gt);
+            return;
+        }
+        if (doorCh == 'D')
+        {
+            _walkDir = Vector2.Zero;
+            if (_map.IsRoom && RoomExit.TryGetValue(_scene, out var ex))
+            {
+                EnterScene(ex.scene, ex.sx, ex.sy);
+                base.Update(gt);
+                return;
+            }
+            if (_portals.TryGetValue($"{_scene}:{gx}:{gy}", out var pt))
+            {
+                EnterScene(pt.scene, pt.sx, pt.sy);
+                base.Update(gt);
+                return;
+            }
+        }
+
+        // NPC 待机：小范围踱步，不钉死
+        for (int i = 0; i < _npcs.Count; i++)
+        {
+            var (id, pos) = _npcs[i];
+            var home = _npcHome[id];
+            float ph = i * 1.9f;
+            float drift = MathF.Sin((float)_tt * 0.55f + ph) * 9f;
+            _npcs[i] = (id, home + new Vector2(MathF.Round(drift), 0f));
+        }
+
+        _cam = Vector2.Lerp(_cam, CamTarget(), Math.Min(1f, (float)dt * 12f));
+        _cam = new Vector2(MathF.Round(_cam.X), MathF.Round(_cam.Y));
+
+        base.Update(gt);
+    }
+
+    void BuildLights()
+    {
+        _lights.Clear();
+        // 窗：冷月光，两格半径
+        for (int y = 0; y < _map.H; y++)
+            for (int x = 0; x < _map.W; x++)
+                if (_map.At(x, y) == 'w')
+                    _lights.Add((new Vector2(x * T + T / 2f, y * T + T / 2f + 18), 78f, false));
+        // 火与灯机：暖光
+        foreach (var pr in Props.All)
+        {
+            if (pr.room != _scene) continue;
+            if (pr.kind == "fireplace")
+                _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.95f) * T), 210f, true));
+            else if (pr.kind == "machine")
+                _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.45f) * T), 110f, true));
+            else if (pr.kind == "lamp")
+                _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.3f) * T), 92f, true));
+        }
+        // 室外路灯
+        if (_scene == "village")
+        {
+            _lights.Add((new Vector2(46 * T, 19 * T), 118f, true));
+            _lights.Add((new Vector2(60 * T, 19 * T), 96f, true));
+        }
+    }
+
+    void DrawLights()
+    {
+        float lf = LightFactor;
+        bool dim = Dream.Stable <= 20;
+        if (_lights.Count > 0 || Dream.Stable < 100)
+        {
+            _sb.End();
+            _sb.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp);
+            if (!dim)
+            {
+                foreach (var (p, r, warm) in _lights)
+                {
+                    var tex = Px.Get(Px.Fx, warm ? "light_warm" : "light_cold");
+                    if (tex == null) continue;
+                    int d = (int)(r * 2);
+                    _sb.Draw(tex, new Rectangle((int)(p.X - _cam.X - r), (int)(p.Y - _cam.Y - r), d, d),
+                        (warm ? new Color(255, 208, 148) : new Color(150, 182, 218)) * (0.85f * lf));
+                }
+            }
+            _sb.End();
+            _sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+            if (dim)
+            {
+                float k = 1f - Dream.Stable / 20f;
+                _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(2, 4, 9) * (0.62f + 0.22f * k));
+            }
+            _sb.End();
+            _sb.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp);
+            // 提灯：梦越薄，全场只剩这一盏
+            float lr = dim ? 104f : 58f;
+            float la = dim ? 1f : 0.4f + (1f - lf) * 0.5f;
+            SoftGlow(_heroPos.X - _cam.X, _heroPos.Y - _cam.Y - 12, lr,
+                new Color(255, 208, 150) * la);
+            _sb.End();
+            _sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp);
+        }
+        var vg = Px.Get(Px.Fx, "vignette");
+        if (vg == null) return;
+        _sb.End();
+        _sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.LinearClamp);
+        _sb.Draw(vg, new Rectangle(0, 0, VW, VH), Color.White * (1f + (1f - lf) * 0.42f));
+        _sb.End();
+        _sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp);
+    }
+
+    void SoftGlow(float cx, float cy, float radius, Color col)
+    {
+        for (int L = 0; L < 10; L++)
+        {
+            float rr = radius * (1f - L * 0.072f);
+            int g = 2 + 4 * L;
+            var c = new Color(g + 3, g, (int)(g * 0.7f), 255) * MathF.Min(1f, col.A / 255f);
+            for (int yy = -(int)rr; yy <= (int)rr; yy += 2)
+            {
+                int half = (int)MathF.Sqrt(MathF.Max(0f, rr * rr - yy * yy));
+                _sb.Draw(_px, new Rectangle((int)cx - half, (int)cy + yy, half * 2, 2), c);
+            }
+        }
+    }
+
+    bool Blocked(Vector2 p)
+    {
+        var pts = new[]
+        {
+            new Vector2(p.X - 10, p.Y - 4), new Vector2(p.X + 10, p.Y - 4),
+            new Vector2(p.X - 10, p.Y - 14), new Vector2(p.X + 10, p.Y - 14)
+        };
+        foreach (var q in pts)
+        {
+            if (Terrain.IsSolid(_map, (int)(q.X / T), (int)(q.Y / T))) return true;
+        }
+        return false;
+    }
+
+    protected override void Draw(GameTime gt)
+    {
+        GraphicsDevice.SetRenderTarget(_rt);
+        GraphicsDevice.Clear(new Color(10, 12, 16));
+
+        _sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp, null, null, null, Matrix.Identity);
+        DrawWorld();
+        DrawLights();
+        DrawAbilityFx();
+        DrawHud();
+        DrawAwake();
+        _sb.End();
+
+        GraphicsDevice.SetRenderTarget(null);
+        GraphicsDevice.Clear(Color.Black);
+        var pp = GraphicsDevice.PresentationParameters;
+        int sc = Math.Max(1, Math.Min(pp.BackBufferWidth / VW, pp.BackBufferHeight / VH));
+        int dw = VW * sc, dh = VH * sc;
+        int dx = (pp.BackBufferWidth - dw) / 2;
+        int dy = (pp.BackBufferHeight - dh) / 2;
+        _sb.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
+        _sb.Draw(_rt, new Rectangle(dx, dy, dw, dh), Color.White);
+        _sb.End();
+
+        if (_shotPath != null)
+        {
+            _frame++;
+            if (_frame >= _shotFrames)
+            {
+                SaveShot(_shotPath);
+                Exit();
+            }
+        }
+
+        base.Draw(gt);
+    }
+
+    protected override void EndDraw()
+    {
+        if (_missing.Count > 0)
+        {
+            Console.WriteLine("missing tiles: " + string.Join(",", _missing));
+            _missing.Clear();
+        }
+        base.EndDraw();
+    }
+
+    void SaveShot(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        using var fs = File.Create(path);
+        _rt.SaveAsPng(fs, VW, VH);
+        Console.WriteLine("shot -> " + path);
+    }
+
+    static readonly Color Night = new(158, 168, 200);
+    Color _tint = Night;
+    readonly HashSet<string> _missing = new();
+
+    string SceneTitle()
+    {
+        if (_scene == "island") return "北湾 · 礁石滩";
+        if (_map.IsRoom)
+            return _scene switch
+            {
+                "room_tavern" => "灰角 · 酒馆",
+                "room_office" => "灯塔 · 值班室",
+                "room_engine" => "灯塔 · 机房",
+                "room_store" => "灰角 · 杂货铺",
+                "room_kayla" => "凯拉的家",
+                "island" => "礁石滩",
+                _ => "室内"
+            };
+        return "灰角 · 村口";
+    }
+
+    string SceneNarration()
+    {
+        if (_scene == "island")
+            return "船碎成三段，肋骨插在礁石缝里。\n帆布下面，是他们把三个人摆整齐的地方。";
+        if (_map.IsRoom)
+            return _scene switch
+            {
+                "room_tavern" => "炉火在响，没有人说话。\n角落里有人一直在擦同一张货单。",
+                "room_office" => "奥斯半躺在椅子上，下巴上沾着一层白末。\n椅子被挪过，地板上的压痕和椅腿对不上。",
+                "room_engine" => "灯芯是新的，可灯灭了。\n有人比今晚的风更早到过这里。",
+                "room_store" => "柜台上压着半张账，墨还没干。",
+                "room_kayla" => "窗台上落着一根发绳，油味很重。",
+                "island" => "船碎成三段，肋骨插在礁石缝里。\n帆布下面，是他们把三个人摆整齐的地方。",
+                _ => ""
+            };
+        return "你是被海水呛醒的——不，你没醒。\n你站在一片不属于你的沙滩上。";
+    }
+
+    ObjDef NearestObj(float reach)
+    {
+        ObjDef best = null;
+        float bd = reach;
+        foreach (var o in Data.Objects)
+        {
+            if (o.area != _scene || o.pos == null || o.pos.Length < 2) continue;
+            var c = new Vector2(o.pos[0] * T + T * 0.5f, o.pos[1] * T + T * 0.5f);
+            float d = Vector2.Distance(_heroPos, c);
+            if (d < bd) { bd = d; best = o; }
+        }
+        return best;
+    }
+
+    void TryInteract()
+    {
+        // 1) 现场物件：最近的一件，60px
+        var obj = NearestObj(60f);
+        string bestId = null;
+        float bestD = 68f;
+        Vector2 bestPos = Vector2.Zero;
+        foreach (var (id, pos) in _npcs)
+        {
+            float d = Vector2.Distance(_heroPos, pos + new Vector2(0, -8));
+            if (d < bestD) { bestD = d; bestId = id; bestPos = pos; }
+        }
+
+        // 人比物件近时先跟人说话
+        if (bestId != null && (obj == null || bestD < 56f))
+        {
+            OpenTalk(bestId);
+            return;
+        }
+        if (obj != null)
+        {
+            bool gated = !string.IsNullOrEmpty(obj.ev) && Dream.IsGated(obj.ev);
+            bool known = !string.IsNullOrEmpty(obj.ev) && _evidence.Contains(obj.ev);
+            bool fresh = !string.IsNullOrEmpty(obj.ev) && !known && !gated;
+            _bubbleName = fresh ? "记入案卷 · " + obj.name : obj.name;
+            _bubbleText = gated && !known ? obj.view + "\n（只看得见表皮，再往里就糊了。）" : obj.view;
+            if (fresh)
+            {
+                _evidence.Add(obj.ev);
+                _clues.Add(obj.name + "｜" + obj.view);
+                _clueEv.Add(obj.ev);
+            }
+            return;
+        }
+        if (bestId != null) { OpenTalk(bestId); return; }
+
+        // 2) 家具（无证物的生活细节）
+        PropLook best = null;
+        float bd = 84f;
+        foreach (var p in Props.All)
+        {
+            if (p.room != _scene) continue;
+            var c = new Vector2((p.x + p.w * 0.5f) * T, (p.y + p.h) * T - 12);
+            float d = Vector2.Distance(_heroPos, c);
+            if (d < bd)
+            {
+                var look = Interact.Find(p.room, p.kind);
+                if (look != null) { bd = d; best = look; }
+            }
+        }
+        if (best != null)
+        {
+            _bubbleName = best.Name;
+            _bubbleText = best.Text;
+        }
+    }
+
+    void OpenTalk(string id)
+    {
+        var def = Data.Npcs.FirstOrDefault(n => n.id == id);
+        if (def == null) return;
+        _talkNpc = def;
+        _talkSel = 0;
+        _talkText = null;
+        _bubbleText = null;
+        _cam = new Vector2(_cam.X, MathF.Round(_cam.Y + 76f));
+    }
+
+    bool TopicReady(Topic t) => t.need == null || t.need.Count == 0 || t.need.All(n => _evidence.Contains(n));
+
+    string SavePath => Path.Combine(RootDir(), "save.json");
+
+    sealed class SaveData
+    {
+        public string scene { get; set; }
+        public float x { get; set; }
+        public float y { get; set; }
+        public List<string> clues { get; set; } = new();
+        public Dictionary<string, string> owners { get; set; } = new();
+        public int[] sus { get; set; } = new int[6];
+        public int[] tl { get; set; } = new int[4];
+        public List<string> confronted { get; set; } = new();
+        public List<string> evidence { get; set; } = new();
+        public int? stable { get; set; }
+        public int[] uses { get; set; } = new int[4];
+        public int recovered { get; set; }
+    }
+
+    public void SaveGame()
+    {
+        try
+        {
+            var d = new SaveData
+            {
+                scene = _scene, x = _heroPos.X, y = _heroPos.Y,
+                clues = new List<string>(_clues),
+                owners = new Dictionary<string, string>(_clueOwner),
+                sus = (int[])_susState.Clone(), tl = (int[])_tlOrder.Clone(),
+                confronted = new List<string>(_confronted),
+                evidence = new List<string>(_evidence),
+                stable = Dream.Stable, uses = (int[])Dream.Used.Clone(), recovered = Dream.Recovered
+            };
+            File.WriteAllText(SavePath, JsonSerializer.Serialize(d,
+                new JsonSerializerOptions { WriteIndented = true }));
+            Console.WriteLine("saved -> " + SavePath);
+        }
+        catch (Exception e) { Console.WriteLine("save fail: " + e.Message); }
+    }
+
+    public bool LoadGame()
+    {
+        try
+        {
+            if (!File.Exists(SavePath)) return false;
+            var d = JsonSerializer.Deserialize<SaveData>(File.ReadAllText(SavePath));
+            if (d == null) return false;
+            EnterScene(d.scene, 0, 0);
+            _heroPos = new Vector2(d.x, d.y);
+            _cam = CamTarget();
+            _clues.Clear(); _clues.AddRange(d.clues);
+            _clueOwner.Clear();
+            foreach (var kv in d.owners) _clueOwner[kv.Key] = kv.Value;
+            for (int i = 0; i < _susState.Length && i < d.sus.Length; i++) _susState[i] = d.sus[i];
+            for (int i = 0; i < _tlOrder.Length && i < d.tl.Length; i++) _tlOrder[i] = d.tl[i];
+            _confronted.Clear();
+            if (d.confronted != null) foreach (var c in d.confronted) _confronted.Add(c);
+            _evidence.Clear();
+            if (d.evidence != null) foreach (var e in d.evidence) _evidence.Add(e);
+            Dream.Stable = d.stable ?? 100;
+            Dream.Used = d.uses != null && d.uses.Length == 4 ? (int[])d.uses.Clone() : new int[4];
+            Dream.Recovered = d.recovered;
+            _press = _confronted.Count;
+            Console.WriteLine("loaded <- " + SavePath);
+            return true;
+        }
+        catch (Exception e) { Console.WriteLine("load fail: " + e.Message); return false; }
+    }
+
+    void TryLink()
+    {
+        if (_clues.Count == 0) return;
+        string clue = _clues[Math.Clamp(_clueSel, 0, _clues.Count - 1)].Split('｜')[0];
+        string person = Suspects[_caseSel];
+        var link = Interact.Link(clue);
+        _clueOwner[clue] = person;
+        if (link != null && link.Owner == person)
+        {
+            _susState[_caseSel] = 1;
+            _caseMsg = $"{clue} → {person}：对得上，这条站住了。";
+            _caseMsgBad = false;
+        }
+        else
+        {
+            _caseMsg = link != null && link.Wrong == person
+                ? $"{clue} 挂不上 {person}：{link.Why}"
+                : $"{clue} 和 {person} 之间还差一层佐证。";
+            _caseMsgBad = true;
+        }
+        _linking = false;
+        _caseFocus = 0;
+    }
+
+    void DrawCase()
+    {
+        if (!_showCase) return;
+        _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(0, 0, 0, 198));
+        int x = 26, y = 10, w = 588, h = 332;
+        _sb.Draw(_px, new Rectangle(x, y, w, h), new Color(23, 19, 15, 250));
+        _sb.Draw(_px, new Rectangle(x, y, w, 2), new Color(198, 162, 96));
+        _sb.Draw(_px, new Rectangle(x, y + h - 2, w, 2), new Color(198, 162, 96));
+        PixelFont.Draw(_sb, "案 卷", x + 14, y + 8, new Color(238, 220, 180));
+        string head = $"第一夜 · 已对质 {PressCount} · 灯还可撑 {Dream.LampLeft} 次";
+        PixelFont.Draw(_sb, head, x + w - 14 - PixelFont.Measure(head), y + 8, new Color(150, 138, 114));
+
+        // 左栏：反常
+        int lx = x + 14, lw = 286;
+        bool focusClue = _caseFocus == 0;
+        PixelFont.Draw(_sb, $"反常 · {_clues.Count}", lx, y + 30,
+            focusClue ? new Color(226, 196, 132) : new Color(160, 146, 118));
+        int ly = y + 48;
+        int shown = 7;
+        int from = Math.Clamp(_clueSel - 3, 0, Math.Max(0, _clues.Count - shown));
+        for (int slot = 0; slot < shown && from + slot < _clues.Count; slot++)
+        {
+            int i = from + slot;
+            var parts = _clues[i].Split('｜');
+            int ey = ly + slot * 28;
+            bool sel = focusClue && i == _clueSel;
+            _sb.Draw(_px, new Rectangle(lx, ey, lw, 26), new Color(sel ? 54 : 36, sel ? 45 : 30, sel ? 28 : 24, 215));
+            if (sel) _sb.Draw(_px, new Rectangle(lx, ey, 2, 26), new Color(236, 198, 122));
+            PixelFont.Draw(_sb, parts[0], lx + 9, ey + 2, new Color(232, 200, 140));
+            if (parts.Length > 1)
+                PixelFont.Draw(_sb, parts[1], lx + 9, ey + 14, new Color(184, 174, 156));
+            if (_clueOwner.TryGetValue(parts[0], out var owner))
+            {
+                string tag = "→ " + owner;
+                PixelFont.Draw(_sb, tag, lx + lw - 8 - PixelFont.Measure(tag), ey + 2, new Color(150, 190, 150));
+            }
+        }
+        if (_clues.Count == 0)
+            PixelFont.Draw(_sb, "还没有记下任何反常。", lx, ly, new Color(150, 142, 128));
+
+        // 右栏：人
+        int rx = x + 312, rw = w - 326;
+        bool focusMan = _caseFocus == 1;
+        PixelFont.Draw(_sb, "人", rx, y + 30, focusMan ? new Color(226, 196, 132) : new Color(160, 146, 118));
+        for (int i = 0; i < Suspects.Length; i++)
+        {
+            int ey = y + 46 + i * 31;
+            bool sel = i == _caseSel;
+            _sb.Draw(_px, new Rectangle(rx, ey, rw, 27), new Color(sel ? 56 : 35, sel ? 47 : 31, sel ? 29 : 25, 218));
+            if (sel && focusMan) _sb.Draw(_px, new Rectangle(rx, ey, 2, 27), new Color(232, 196, 120));
+            PixelFont.Draw(_sb, Suspects[i], rx + 9, ey + 5,
+                sel ? new Color(244, 232, 208) : new Color(208, 200, 186));
+            var (txt, col) = _susState[i] switch
+            {
+                1 => ("有嫌疑", new Color(214, 170, 96)),
+                2 => ("已排除", new Color(122, 158, 122)),
+                _ => ("存疑", new Color(138, 130, 116))
+            };
+            PixelFont.Draw(_sb, txt, rx + rw - 7 - PixelFont.Measure(txt), ey + 5, col);
+        }
+
+        // 时间轴：一行四段，可排序
+        int ty = y + 250;
+        bool focusTl = _caseFocus == 2;
+        _sb.Draw(_px, new Rectangle(x + 14, ty - 10, w - 28, 1), new Color(70, 60, 46));
+        PixelFont.Draw(_sb, "时间轴 · 左右挪，顺序自己排", x + 14, ty - 26,
+            focusTl ? new Color(226, 196, 132) : new Color(160, 146, 118));
+        int segw = (w - 34) / Math.Max(1, _tlOrder.Length);
+        bool anyWrong = false;
+        for (int i = 0; i < _tlOrder.Length; i++)
+        {
+            int idx = _tlOrder[i];
+            bool open = TlOpen(idx);
+            bool wrong = open && idx != i;
+            if (wrong) anyWrong = true;
+            bool sel = focusTl && i == _tlSel && open;
+            int sx = x + 16 + i * segw;
+            if (sel) _sb.Draw(_px, new Rectangle(sx - 3, ty - 4, segw - 2, 20), new Color(54, 45, 28, 230));
+            string num = (i + 1).ToString();
+            PixelFont.Draw(_sb, num, sx, ty, !open ? new Color(96, 88, 76) : wrong ? new Color(208, 110, 92) : new Color(198, 162, 96));
+            PixelFont.Draw(_sb, open ? Interact.Timeline[idx] : "—— 未证实", sx + 11, ty,
+                open ? new Color(190, 180, 160) : new Color(104, 98, 88));
+            if (i < _tlOrder.Length - 1)
+                _sb.Draw(_px, new Rectangle(sx + segw - 6, ty + 6, 3, 3), new Color(110, 98, 78));
+        }
+        if (anyWrong && _caseMsg == null)
+            PixelFont.Draw(_sb, "有些段挨不上，顺序不对。", x + 14, y + h - 46, new Color(196, 132, 104));
+
+        // 提示行
+        string verdictTip = PressCount >= 3 ? "   Enter 交卷" : "";
+        string tip = _linking ? "上下 选人   空格 挂上   Esc 取消"
+            : focusClue ? "上下 选反常   C 挂到人身上   Tab 切栏   J 关上"
+            : _caseFocus == 2 ? "上下 选段   左右 挪位置   Tab 切栏   J 关上"
+            : "上下 选人   左右 标状态   Tab 切栏   J 关上";
+        if (_caseMsg != null)
+        {
+            var col = _caseMsgBad ? new Color(216, 122, 102) : new Color(152, 202, 152);
+            var lines = PixelFont.Wrap(_caseMsg, w - 28);
+            int my = y + h - 46;
+            _sb.Draw(_px, new Rectangle(x + 10, my - 3, w - 20, 17 * lines.Count + 5), new Color(46, 20, 18, 230));
+            for (int i = 0; i < lines.Count; i++)
+                PixelFont.Draw(_sb, lines[i], x + 16, my + i * 17, col);
+        }
+
+        PixelFont.Draw(_sb, tip + verdictTip, x + 14, y + h - 22,
+            _linking ? new Color(226, 190, 120) : (PressCount >= 3 ? new Color(206, 176, 118) : new Color(146, 136, 120)));
+    }
+
+    void DrawEnding()
+    {
+        _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(4, 4, 6, 235));
+        bool ok = _verdict == 1;
+        var head = ok ? "真 相" : "指 认 错 了";
+        var col = ok ? new Color(226, 198, 140) : new Color(198, 118, 100);
+        PixelFont.Draw(_sb, head, (VW - PixelFont.Measure(head)) / 2, 52, col);
+        _sb.Draw(_px, new Rectangle(120, 76, VW - 240, 1), new Color(120, 104, 76));
+
+        string[] body = ok
+            ? new[]
+            {
+                "霍尔曼是外乡来的码头管事，待人客气，说话留三分。",
+                "奥斯握了他的把柄，要去自首——他必须让奥斯闭嘴。",
+                "",
+                "椅子是他挪的，为了够到窗；表是他摘的，为了造一个早死的假象；",
+                "灯芯是他剪的，船才会在礁石上碎开。",
+                "",
+                "他怕水，从不上船。可那一夜，他上了灯塔。"
+            }
+            : new[]
+            {
+                "你把这一夜推到一个人身上，可对不上的地方还摆在那儿。",
+                "",
+                "椅子为什么被挪过？表扣为什么是解开的？",
+                "灯芯剪得那么齐，是谁的手？",
+                "",
+                "天快亮了。这个梦还没醒。"
+            };
+        int by = 96;
+        foreach (var line in body)
+        {
+            if (line.Length > 0)
+                PixelFont.Draw(_sb, line, 120, by, new Color(206, 198, 182));
+            by += 20;
+        }
+        string tail = ok ? "第一层梦 · 完" : "再翻一遍案卷";
+        PixelFont.Draw(_sb, tail, (VW - PixelFont.Measure(tail)) / 2, 300, new Color(150, 138, 114));
+        PixelFont.Draw(_sb, "Enter 继续", VW - 96, 336, new Color(120, 112, 98));
+    }
+
+    Color GroundShadow(Vector2 world)
+    {
+        int gx = (int)(world.X / T), gy = (int)((world.Y - 2) / T);
+        char c = _map.At(gx, gy);
+        if (_map.IsRoom) return _scene == "room_engine" ? new Color(24, 26, 30) : new Color(44, 28, 18);
+        return c switch
+        {
+            ',' => new Color(46, 34, 22),
+            's' => new Color(58, 52, 42),
+            '=' or 'o' or 'd' => new Color(38, 26, 16),
+            '~' => new Color(14, 24, 34),
+            'r' => new Color(30, 30, 32),
+            _ => new Color(26, 36, 24)
+        };
+    }
+
+    static Rectangle PropRect(PropDef pr, Microsoft.Xna.Framework.Graphics.Texture2D t, int cx, int cy)
+    {
+        int dw = pr.w * T;
+        int dh = (int)MathF.Round(t.Height * (dw / (float)t.Width));
+        return new Rectangle(pr.x * T - cx, (pr.y + pr.h) * T - cy - dh, dw, dh);
+    }
+
+    static string ObjKind(string k) => k switch
+    {
+        "body" or "bodies" => "corpse",
+        "window" => "windowbar",
+        "wicktool" or "wrench" => "tool",
+        "log" or "script" or "chart" => "paper",
+        "ledger" or "ledger2" or "books" => "book",
+        "wreck" => "bones",
+        "boatv" or "boati" => "boat",
+        "moorrope" or "rope4" or "coil" => "rope",
+        "driftwood" => "rope",
+        "cups" => "cup",
+        "oldcloth" => "coat",
+        "box" or "sack" => "bag",
+        "stairs" => "ladder",
+        "oil" => "drum",
+        "tub" => "basin",
+        "wickcut" => "lamp",
+        _ => k
+    };
+
+    void DrawBubble()
+    {
+        var lines = PixelFont.Wrap(_bubbleText, 534);
+        int h = 16 + lines.Count * 15;
+        int top = 306 - h;
+        _sb.Draw(_px, new Rectangle(24, top, 592, h), new Color(10, 9, 8, 214));
+        _sb.Draw(_px, new Rectangle(24, top, 592, 1), new Color(198, 164, 98, 220));
+        if (_bubbleName != null)
+            PixelFont.Draw(_sb, _bubbleName, 33, top + 3, new Color(214, 178, 104));
+        int by = top + (_bubbleName != null ? 18 : 6);
+        foreach (var l in lines)
+        {
+            PixelFont.Draw(_sb, l, 33, by, new Color(238, 230, 212));
+            by += 15;
+        }
+    }
+
+    void DrawTalk()
+    {
+        var n = _talkNpc;
+        var ts = n.topics ?? new List<Topic>();
+        var say = PixelFont.Wrap(n.say, 420);
+        var body = _talkText != null ? PixelFont.Wrap(_talkText, 420) : null;
+        int h = 176;
+        int x = 96, w = 448;
+        int y = 306 - h;
+        _sb.Draw(_px, new Rectangle(x, y, w, h), new Color(14, 12, 10, 244));
+        _sb.Draw(_px, new Rectangle(x, y, w, 1), new Color(198, 164, 98, 210));
+        _sb.Draw(_px, new Rectangle(x, y, 1, h), new Color(198, 164, 98, 80));
+        _sb.Draw(_px, new Rectangle(x + w - 1, y, 1, h), new Color(198, 164, 98, 80));
+
+        PixelFont.Draw(_sb, n.name, x + 12, y + 8, new Color(236, 214, 160));
+        if (!string.IsNullOrEmpty(n.role))
+            PixelFont.Draw(_sb, n.role, x + 14 + PixelFont.Measure(n.name), y + 8, new Color(152, 142, 122));
+
+        int cy = y + 26;
+        foreach (var l in say) { PixelFont.Draw(_sb, l, x + 12, cy, new Color(202, 194, 178)); cy += 15; }
+        cy += 6;
+        _sb.Draw(_px, new Rectangle(x + 12, cy, w - 24, 1), new Color(110, 100, 84, 150));
+        cy += 7;
+
+        if (_talkText != null)
+        {
+            foreach (var l in body) { PixelFont.Draw(_sb, l, x + 12, cy, new Color(246, 240, 226)); cy += 15; }
+            PixelFont.Draw(_sb, "空格 返回", x + w - 80, y + h - 20, new Color(146, 136, 118));
+            return;
+        }
+
+        int slots = 4;
+        int from = Math.Clamp(_talkSel - 1, 0, Math.Max(0, ts.Count - slots));
+        for (int slot = 0; slot < slots && from + slot < ts.Count; slot++)
+        {
+            int i = from + slot;
+            bool on = TopicReady(ts[i]);
+            bool sel = i == _talkSel;
+            if (sel)
+            {
+                _sb.Draw(_px, new Rectangle(x + 10, cy - 3, w - 20, 18), new Color(on ? 62 : 32, on ? 53 : 30, on ? 31 : 26, 210));
+                _sb.Draw(_px, new Rectangle(x + 10, cy - 3, 2, 18), new Color(200, 166, 100, 235));
+            }
+            var col = on ? new Color(238, 230, 212) : new Color(118, 112, 102);
+            PixelFont.Draw(_sb, ts[i].label, x + 18, cy, col);
+            if (!on) PixelFont.Draw(_sb, "缺证据", x + w - 58, cy, new Color(152, 92, 78));
+            cy += 19;
+        }
+        PixelFont.Draw(_sb, "上下 选   Enter 问   Esc 走开", x + 12, y + h - 20, new Color(146, 136, 118));
+    }
+
+    void DrawHud()
+    {
+        if (!PixelFont.Ready) return;
+        if (_showEnding) { DrawEnding(); return; }
+
+        string title = SceneTitle();
+        int tw = PixelFont.Measure(title);
+        _sb.Draw(_px, new Rectangle(8, 8, tw + 12, 20), new Color(0, 0, 0, (int)(150 * 0.75f)));
+        PixelFont.Draw(_sb, title, 14, 11, new Color(246, 238, 222));
+
+        string sub = "第一夜 · 22:40";
+        int sw = PixelFont.Measure(sub);
+        _sb.Draw(_px, new Rectangle(8, 28, sw + 12, 18), new Color(0, 0, 0, 110));
+        PixelFont.Draw(_sb, sub, 14, 30, new Color(206, 186, 140));
+
+        string ab = "R 回溯   C 共鸣   Q 扫描   G 重影";
+        int aw2 = PixelFont.Measure(ab);
+        _sb.Draw(_px, new Rectangle(8, VH - 28, aw2 + 12, 18), new Color(0, 0, 0, 120));
+        PixelFont.Draw(_sb, ab, 14, VH - 26, new Color(176, 194, 210));
+
+        if (_showCase) { DrawCase(); return; }
+        if (_talkNpc != null) { DrawTalk(); return; }
+
+        string line = SceneNarration();
+        if (_bubbleText != null) { DrawBubble(); }
+        else if (line.Length > 0 && !_narrOff && _narrT > 0)
+        {
+            var lines = PixelFont.Wrap(line, 520);
+            int h = 12 + lines.Count * 15;
+            int top = 306 - h;
+            _sb.Draw(_px, new Rectangle(24, top, 592, h), new Color(10, 9, 8, 200));
+            _sb.Draw(_px, new Rectangle(24, top, 592, 1), new Color(196, 162, 96, 210));
+            _sb.Draw(_px, new Rectangle(24, top + h - 1, 592, 1), new Color(196, 162, 96, 120));
+            for (int i = 0; i < lines.Count; i++)
+                PixelFont.Draw(_sb, lines[i], 34, top + 7 + i * 15, new Color(238, 230, 212));
+        }
+
+        // 近旁名牌：靠近才显示，别把整屏写满
+        foreach (var (id, pos) in _npcs)
+        {
+            if (!Interact.Npcs.TryGetValue(id, out var npc)) continue;
+            float d = Vector2.Distance(_heroPos, pos);
+            if (d > 132f) continue;
+            int nx = (int)pos.X - (int)_cam.X;
+            int ny = (int)pos.Y - (int)_cam.Y - 60;
+            int nw = PixelFont.Measure(npc.Name);
+            _sb.Draw(_px, new Rectangle(nx - nw / 2 - 3, ny - 2, nw + 6, 15), new Color(0, 0, 0, 140));
+            PixelFont.Draw(_sb, npc.Name, nx - nw / 2, ny, new Color(240, 228, 200));
+        }
+
+        if (_bubbleText == null)
+        {
+            string near = null;
+            foreach (var (id, pos) in _npcs)
+                if (Vector2.Distance(_heroPos, pos) < 72f && Interact.Npcs.TryGetValue(id, out var n0))
+                    near = n0.Name;
+            string hint = near != null ? $"空格 问 {near}" : "WASD 走    空格 看    J 案卷";
+            int hw = PixelFont.Measure(hint);
+            PixelFont.DrawOutline(_sb, hint, 632 - hw, 340, new Color(224, 208, 168), new Color(0, 0, 0, 200));
+        }
+    }
+
+    void DrawWorld()
+    {
+        var cam = _cam;
+        int cx = (int)cam.X, cy = (int)cam.Y;
+        int x0 = Math.Max(0, cx / T - 1);
+        int y0 = Math.Max(0, cy / T - 1);
+        int x1 = Math.Min(_map.W, x0 + VW / T + 3);
+        int y1 = Math.Min(_map.H, y0 + VH / T + 3);
+
+        for (int y = y0; y < y1; y++)
+        {
+            for (int x = x0; x < x1; x++)
+            {
+                var name = Terrain.TileName(_map, x, y, _tt, out _);
+                if (name == null) continue;
+                var tex = Px.Get(Px.Tiles, name);
+                if (tex == null) { _missing.Add(name); continue; }
+                _sb.Draw(tex, new Rectangle(x * T - cx, y * T - cy, T, T), _tint);
+            }
+        }
+
+        for (int y = y0; y < y1; y++)
+        {
+            for (int x = x0; x < x1; x++)
+            {
+                char c = _map.At(x, y);
+                if (c == 'T')
+                {
+                    var use = Px.Get(Px.Decor, "tree" + (Math.Abs(x * 5 + y * 3) % 3))
+                              ?? Px.Get(Px.Tiles, "tree0");
+                    if (use != null)
+                        _sb.Draw(use, new Rectangle(x * T - cx, y * T - 64 - cy, T, 96), _tint);
+                }
+                else if (c == 'L')
+                {
+                    var lamp = Px.Get(Px.Tiles, "lamp");
+                    if (lamp != null)
+                        _sb.Draw(lamp, new Rectangle(x * T - cx, y * T - 32 - cy, T, 64), _tint);
+                }
+            }
+        }
+
+        // 家具：地毯类先铺地，solid 的稍后按 y 排
+        foreach (var pr in Props.All)
+        {
+            if (pr.room != _map.Name || pr.solid) continue;
+            var t = Px.Get(Px.Props, pr.kind);
+            if (t == null) continue;
+            _sb.Draw(t, PropRect(pr, t, cx, cy), _tint);
+        }
+
+        // 现场物件（证物/家具/生活物）：按数据摆，贴图取 obj / props
+        foreach (var o in Data.Objects)
+        {
+            if (o.area != _map.Name) continue;
+            if (o.pos == null || o.pos.Length < 2) continue;
+            var tex = Px.Get(Px.Objs, ObjKind(o.kind)) ?? Px.Get(Px.Props, o.kind);
+            if (tex == null)
+            {
+                // 没有贴图的生活物：只在近处亮一颗小点，提示可查看
+                int mx = o.pos[0] * T - cx + T / 2, my = o.pos[1] * T - cy + T - 6;
+                float dd = Vector2.Distance(_heroPos, new Vector2(o.pos[0] * T + T / 2, o.pos[1] * T + T / 2));
+                if (dd < 110f)
+                {
+                    int a = (int)(110 + 90 * MathF.Sin((float)_tt * 2.2f + o.pos[0]));
+                    _sb.Draw(_px, new Rectangle(mx - 2, my - 2, 5, 4), new Color(232, 202, 140, Math.Clamp(a, 60, 190)));
+                }
+                continue;
+            }
+            int ox = o.pos[0] * T - cx;
+            int oy = o.pos[1] * T - cy;
+            // 物件底部对齐格底，宽度不超格
+            int w = tex.Width, hh = tex.Height;
+            var dst = new Rectangle(ox + (T - w) / 2, oy + T - hh, w, hh);
+            _sb.Draw(_px, new Rectangle(dst.X + 2, dst.Bottom - 3, w - 4, 3), new Color(0, 0, 0, 70));
+            _sb.Draw(tex, dst, _tint);
+        }
+
+        // 土路装饰：石子、水渍、脚印，让路面不像一块色板
+        if (!_map.IsRoom)
+        {
+            for (int y = y0; y < y1; y++)
+            {
+                for (int x = x0; x < x1; x++)
+                {
+                    if (_map.At(x, y) != ',') continue;
+                    int hv = Math.Abs(x * 53 + y * 97 + 7);
+                    if (hv % 4 != 0) continue;
+                    string[] pool = { "pebble", "stain", "foot", "pebble", "chips" };
+                    var d = Px.Get(Px.Decor, pool[hv % pool.Length]);
+                    if (d != null)
+                        _sb.Draw(d, new Rectangle(x * T - cx, y * T - cy, T, T), _tint);
+                }
+            }
+        }
+
+        // 草地装饰：稀疏草簇/石子，只在草格
+        if (!_map.IsRoom)
+        {
+            for (int y = y0; y < y1; y++)
+            {
+                for (int x = x0; x < x1; x++)
+                {
+                    if (_map.At(x, y) != '.') continue;
+                    int hv = Math.Abs(x * 37 + y * 61 + 11);
+                    if (hv % 5 != 0) continue;
+                    var d = Px.Get(Px.Decor, hv % 2 == 0 ? "tuft0" : "tuft1");
+                    if (d != null)
+                        _sb.Draw(d, new Rectangle(x * T - cx, y * T - cy, T, T), _tint);
+                }
+            }
+        }
+
+        // 房子贴地：墙脚下压一条影，屋子不飘
+        for (int y = y0; y < y1; y++)
+        {
+            for (int x = x0; x < x1; x++)
+            {
+                char c = _map.At(x, y);
+                if (c != '#' && c != 'w' && c != 'D') continue;
+                char dn = _map.At(x, y + 1);
+                if (dn == '#' || dn == 'w' || dn == 'D') continue;
+                int sx0 = x * T - cx, sy0 = (y + 1) * T - cy;
+                _sb.Draw(_px, new Rectangle(sx0, sy0 - 3, T, 3), new Color(0, 0, 0, 60));
+                _sb.Draw(_px, new Rectangle(sx0 + 2, sy0, T - 4, 3), new Color(0, 0, 0, 40));
+            }
+        }
+
+        // 实体家具：按底边 y 与人物一起排序
+        var furn = new List<(float y, PropDef p)>();
+        foreach (var pr in Props.All)
+        {
+            if (pr.room != _map.Name || !pr.solid) continue;
+            furn.Add(((pr.y + pr.h) * T, pr));
+        }
+        furn.Sort((a, b) => a.y.CompareTo(b.y));
+
+        var list = new List<(float y, string id, Vector2 pos, bool walk, double anim, Vector2 face)>
+        {
+            (_heroPos.Y, "player", _heroPos, _walking, _anim, _face)
+        };
+        foreach (var n in _npcs)
+        {
+            var f = _heroPos - n.pos;
+            f = f.Length() < 260f ? f : new Vector2(0, 1);
+            int breathe = (int)MathF.Round(MathF.Sin((float)_tt * 1.6f + n.id.Length * 0.7f));
+            list.Add((n.pos.Y, n.id, n.pos - new Vector2(0, breathe), false, 0, f));
+        }
+        list.Sort((a, b) => a.y.CompareTo(b.y));
+
+        int fi = 0;
+        foreach (var a in list)
+        {
+            while (fi < furn.Count && furn[fi].y <= a.y)
+            {
+                var pr = furn[fi].p;
+                var ft = Px.Get(Px.Props, pr.kind);
+                if (ft != null)
+                {
+                    var fr = PropRect(pr, ft, cx, cy);
+                    var fsh = GroundShadow(new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h) * T));
+                    _sb.Draw(_px, new Rectangle(fr.X + 2, fr.Bottom - 4, fr.Width - 4, 3), new Color(fsh, 95));
+                    _sb.Draw(_px, new Rectangle(fr.X + fr.Width / 4, fr.Bottom - 3, fr.Width / 2, 2), new Color(fsh, 140));
+                    _sb.Draw(ft, fr, _tint);
+                }
+                fi++;
+            }
+            var tex = Px.Get(Px.Chars, a.id);
+            if (tex == null) continue;
+            int row;
+            if (MathF.Abs(a.face.X) > MathF.Abs(a.face.Y) * 0.9f) row = a.face.X < 0 ? 2 : 3;
+            else row = a.face.Y < -0.2f ? 1 : 0;
+            int col = a.walk ? (int)(a.anim * 7) % 4 : 0;
+
+            int sx = (int)a.pos.X - cx;
+            int sy = (int)a.pos.Y - cy;
+
+            var sh = GroundShadow(a.pos);
+            _sb.Draw(_px, new Rectangle(sx - 11, sy - 4, 22, 5), new Color(sh, 105));
+            _sb.Draw(_px, new Rectangle(sx - 7, sy - 3, 15, 4), new Color(sh, 155));
+            _sb.Draw(_px, new Rectangle(sx - 4, sy - 2, 9, 3), new Color(sh, 190));
+
+            _sb.Draw(tex, new Rectangle(sx - 16, sy - 48, 32, 48),
+                     new Rectangle(col * 32, row * 48, 32, 48), _tint);
+        }
+        for (; fi < furn.Count; fi++)
+        {
+            var pr = furn[fi].p;
+            var ft = Px.Get(Px.Props, pr.kind);
+            if (ft != null)
+                _sb.Draw(ft, PropRect(pr, ft, cx, cy), _tint);
+        }
+    }
+}

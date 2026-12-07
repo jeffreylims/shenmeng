@@ -1,0 +1,19 @@
+# .NET / MonoGame 编译产物
+bin/
+obj/
+Content/bin/
+Content/obj/
+
+# 缓存与临时
+.godot/
+*.user
+*.suo
+*.pdb
+*.dll
+*.exe
+*.deps.json
+*.runtimeconfig.json
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
