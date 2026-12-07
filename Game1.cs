@@ -71,16 +71,19 @@ public partial class Game1 : Game
     readonly int _demoStable;
     readonly bool _selftest;
     readonly bool _caseEmpty;
-    readonly bool _demoBrief, _demoMap, _demoCycle;
+    readonly bool _demoBrief, _demoMap, _demoCycle, _demoChoice;
+    readonly string _demoOutcome;
     string _at;
     Vector2 _walkDir = Vector2.Zero;
     public Game1(string shotPath = null, int shotFrames = 0, string startScene = "village", bool demoTalk = false,
         bool demoCase = false, string at = null, string walk = null, bool noNarr = false, bool doSave = false, string demoConfront = null, string demoEnding = null,
-        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false)
+        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null)
     {
         _demoBrief = demoBrief;
         _demoMap = demoMap;
         _demoCycle = demoCycle;
+        _demoChoice = demoChoice;
+        _demoOutcome = demoOutcome;
         _caseEmpty = caseEmpty;
         _demoAbility = demoAbility;
         _demoStable = demoStable;
@@ -204,6 +207,12 @@ public partial class Game1 : Game
         if (_demoTalk) TryInteract();
         if (_demoBrief) { SeedFakeClue(); StartBriefing(); _briefT = 1.2f; }
         if (_demoMap) _dreamMap = true;
+        if (_demoChoice || _demoOutcome != null)
+        {
+            _verdict = 1; _showEnding = true; _showCase = false;
+            if (_demoOutcome != null) { _choice = _demoOutcome == "hide" ? 1 : 0; _choiceOpen = false; }
+            else { _choiceOpen = true; _choiceSel = 0; }
+        }
         if (_demoCycle)
         {
             SeedFakeClue();
@@ -364,7 +373,18 @@ public partial class Game1 : Game
 
         if (_showEnding)
         {
-            if (pressedEnter || pressedSpace) { _showEnding = false; _showCase = false; }
+            if (_verdict == 1 && _choiceOpen)
+            {
+                bool up = kb.IsKeyDown(Keys.Up) && !_prevKb.IsKeyDown(Keys.Up);
+                bool down = kb.IsKeyDown(Keys.Down) && !_prevKb.IsKeyDown(Keys.Down);
+                if (up || down) _choiceSel = down ? 1 : 0;
+                if (pressedEnter || pressedSpace) { _choice = _choiceSel; _choiceOpen = false; SaveGame(); }
+            }
+            else if (_verdict == 1 && _choice < 0)
+            {
+                if (pressedEnter || pressedSpace) { _choiceOpen = true; _choiceSel = 0; }
+            }
+            else if (pressedEnter || pressedSpace) { _showEnding = false; _showCase = false; }
             base.Update(gt);
             return;
         }
@@ -864,6 +884,7 @@ public partial class Game1 : Game
         public int layer { get; set; } = 1;
         public Dictionary<string, int> marks { get; set; } = new();
         public List<string> visited { get; set; } = new();
+        public int? choice { get; set; }
     }
 
     public void SaveGame()
@@ -879,7 +900,8 @@ public partial class Game1 : Game
                 confronted = new List<string>(_confronted),
                 evidence = new List<string>(_evidence),
                 stable = Dream.Stable, uses = (int[])Dream.Used.Clone(), recovered = Dream.Recovered,
-                layer = _layer, marks = new Dictionary<string, int>(_clueMark), visited = new List<string>(_visitedScene)
+                layer = _layer, marks = new Dictionary<string, int>(_clueMark), visited = new List<string>(_visitedScene),
+                choice = _choice >= 0 ? _choice : null
             };
             File.WriteAllText(SavePath, JsonSerializer.Serialize(d,
                 new JsonSerializerOptions { WriteIndented = true }));
@@ -916,6 +938,7 @@ public partial class Game1 : Game
             if (d.marks != null) foreach (var kv in d.marks) _clueMark[kv.Key] = kv.Value;
             _visitedScene.Clear();
             if (d.visited != null) foreach (var v in d.visited) _visitedScene.Add(v);
+            _choice = d.choice ?? -1;
             _press = _confronted.Count;
             Console.WriteLine("loaded <- " + SavePath);
             return true;
@@ -1080,6 +1103,8 @@ public partial class Game1 : Game
 
     void DrawEnding()
     {
+        if (_verdict == 1 && _choiceOpen) { DrawChoice(); return; }
+        if (_verdict == 1 && _choice >= 0) { DrawOutcome(); return; }
         _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(4, 4, 6, 235));
         bool ok = _verdict == 1;
         var head = ok ? "真 相" : "指 认 错 了";
@@ -1114,9 +1139,9 @@ public partial class Game1 : Game
                 PixelFont.Draw(_sb, line, 120, by, new Color(206, 198, 182));
             by += 20;
         }
-        string tail = ok ? "第一层梦 · 完" : "再翻一遍案卷";
+        string tail = ok ? "汤姆还在码头。他儿子在船上。" : "再翻一遍案卷";
         PixelFont.Draw(_sb, tail, (VW - PixelFont.Measure(tail)) / 2, 300, new Color(150, 138, 114));
-        PixelFont.Draw(_sb, "Enter 继续", VW - 96, 336, new Color(120, 112, 98));
+        PixelFont.Draw(_sb, ok ? "Enter 去码头" : "Enter 继续", VW - 110, 336, new Color(120, 112, 98));
     }
 
     Color GroundShadow(Vector2 world)
@@ -1381,11 +1406,12 @@ public partial class Game1 : Game
             }
             int ox = o.pos[0] * T - cx;
             int oy = o.pos[1] * T - cy;
-            // 物件底部对齐格底，宽度不超格
-            int w = tex.Width, hh = tex.Height;
-            var dst = new Rectangle(ox + (T - w) / 2, oy + T - hh, w, hh);
+            // 物件底部对齐格底，宽度不超格；按纵深缩一点
+            float ds = Depth.Scale((o.pos[1] + 1) * T, cy, VH);
+            int w = Math.Max(4, (int)(tex.Width * ds)), hh = Math.Max(4, (int)(tex.Height * ds));
+            var dst = new Rectangle(ox + T / 2 - w / 2, oy + T - hh, w, hh);
             _sb.Draw(_px, new Rectangle(dst.X + 2, dst.Bottom - 3, w - 4, 3), new Color(0, 0, 0, 70));
-            _sb.Draw(tex, dst, _tint);
+            _sb.Draw(tex, dst, _tint * Depth.Alpha((o.pos[1] + 1) * T, cy, VH));
         }
 
         // 土路装饰：石子、水渍、脚印，让路面不像一块色板
@@ -1460,9 +1486,18 @@ public partial class Game1 : Game
         }
         list.Sort((a, b) => a.y.CompareTo(b.y));
 
+        var fg = Foreground.Items(_map.Name);
+        Foreground.SortByDepth(fg);
+        int gi = 0;
+
         int fi = 0;
         foreach (var a in list)
         {
+            while (gi < fg.Count && fg[gi].BaseY(T) <= a.y)
+            {
+                Foreground.Draw(_sb, _px, fg[gi], cx, cy, _tint);
+                gi++;
+            }
             while (fi < furn.Count && furn[fi].y <= a.y)
             {
                 var pr = furn[fi].p;
@@ -1492,8 +1527,11 @@ public partial class Game1 : Game
             _sb.Draw(_px, new Rectangle(sx - 7, sy - 3, 15, 4), new Color(sh, 155));
             _sb.Draw(_px, new Rectangle(sx - 4, sy - 2, 9, 3), new Color(sh, 190));
 
-            _sb.Draw(tex, new Rectangle(sx - 16, sy - 48, 32, 48),
-                     new Rectangle(col * 32, row * 48, 32, 48), _tint);
+            float ds2 = Depth.Scale(a.pos.Y, cy, VH);
+            int dw = (int)(32 * ds2), dh = (int)(48 * ds2);
+            _sb.Draw(tex, new Rectangle(sx - dw / 2, sy - dh, dw, dh),
+                     new Rectangle(col * 32, row * 48, 32, 48),
+                     _tint * Depth.Alpha(a.pos.Y, cy, VH));
         }
         for (; fi < furn.Count; fi++)
         {
@@ -1502,6 +1540,9 @@ public partial class Game1 : Game
             if (ft != null)
                 _sb.Draw(ft, PropRect(pr, ft, cx, cy), _tint);
         }
+        // 剩下的前景（底边比所有人都靠下）：盖在人身上
+        for (; gi < fg.Count; gi++)
+            Foreground.Draw(_sb, _px, fg[gi], cx, cy, _tint);
 
         DrawDrift();
     }

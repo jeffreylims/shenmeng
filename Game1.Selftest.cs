@@ -163,6 +163,33 @@ public partial class Game1
         foreach (var t in new[] { "霍尔曼|1", "霍尔曼|2", "内德|1", "内德|2" }) _confronted.Add(t);
         Chk("目标卡 · 对质满 4 进交卷", Stage == 3);
 
+        // 12) 结局抉择：两套分支写档/读档
+        _verdict = 1; _choice = 0; _choiceOpen = false;
+        SaveGame();
+        string cj = File.ReadAllText(SavePath);
+        Chk("抉择 · 写档含 choice", cj.Contains("\"choice\""));
+        _choice = -1;
+        LoadGame();
+        Chk("抉择 · 读回 0（告诉）", _choice == 0);
+        _choice = 1; SaveGame(); _choice = -1; LoadGame();
+        Chk("抉择 · 读回 1（瞒下）", _choice == 1);
+        _choice = -1; SaveGame(); LoadGame();
+        Chk("抉择 · 未选读回 −1", _choice == -1);
+
+        // 13) 前景遮挡：底边比人靠下就会盖住人
+        var fgOffice = Foreground.Items("room_office");
+        Chk("前景 · 值班室有门框/桌角", fgOffice.Count >= 4);
+        float playerFeet = 12 * T + 14;
+        Chk("前景 · 门框底边压在人脚下", fgOffice.Exists(q => q.BaseY(T) > playerFeet && q.Style == FgStyle.Post));
+        var fgVillage = Foreground.Items("village");
+        Chk("前景 · 村口有栏杆与树枝", fgVillage.Exists(q => q.Style == FgStyle.Rail) && fgVillage.Exists(q => q.Style == FgStyle.Branch));
+
+        // 14) 纵深：越远越小越淡
+        float camY = 0f;
+        Chk("纵深 · 远处更小", Depth.Scale(160f, camY, VH) < Depth.Scale(320f, camY, VH));
+        Chk("纵深 · 远处更淡", Depth.Alpha(160f, camY, VH) < Depth.Alpha(320f, camY, VH));
+        Chk("纵深 · 缩放不出界", Depth.Scale(-200f, camY, VH) >= 0.80f && Depth.Scale(900f, camY, VH) <= 1.20f);
+
         try { File.Delete(SavePath); } catch { }
         Console.WriteLine(fail == 0 ? "FAILS:0" : $"FAILS:{fail}");
         return fail;

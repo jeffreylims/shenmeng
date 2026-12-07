@@ -121,3 +121,12 @@ Windows 上装 .NET 8 SDK 后 `dotnet build -c Release && dotnet run -c Release`
 - 轮回：失败/苏醒进下一层，已入案物证与标记保留，只重置漂移与伪线索标记。
 - 键位：世界 R/C/Q/G 用能力，案卷 L 挂人，M 梦图，空格查看，Enter 交卷。
 - 自测 `--selftest` 40 项 FAILS:0；截图见 `docs/px/`，记录见 `docs/BUILD-梦机制落地-v11.md`。
+
+## v12 · 结局抉择 + 空间前景
+
+- 指认正确后进抉择页：汤姆蹲在码头，告诉他 / 瞒下，上下选、空格说出口；两套结局文案分开，都收在「第一层梦·完」并留第二层钩子。
+- 抉择写档（`choice`），读档不丢；失败页仍可回案卷。
+- `World/Foreground.cs`：门框立柱、门楣、桌角、柜台前沿、栏杆、树枝、礁石棱画在人物身前，按底边和人一起排。
+- `Depth`：远处人小且淡（0.84）、近处大且实（1.16），脚底对齐地面。
+- `tools/shade_sprites.py` 给 obj 22 张、decor 11 张、boat/reef/corpse/coat 补明暗；lint 135 FAILS:0。
+- 自测 50 项 FAILS:0；截图见 `docs/px/`，记录见 `docs/BUILD-结局抉择与前景-v12.md`。
