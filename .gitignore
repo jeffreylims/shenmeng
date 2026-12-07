@@ -18,5 +18,7 @@ Content/obj/
 .DS_Store
 Thumbs.db
 
-# 资源目录下的编译中间件
+# 资源目录下的编译中间件（注意：assets/px2/obj 是素材目录，必须跟踪）
 assets/**/obj/
+!assets/px2/obj/
+!assets/px2/obj/**
