@@ -21,7 +21,7 @@ CHARS = {
     # id: 层列表（相对 spritesheets），从下往上叠
     "player": [
         "body/bodies/male.png",
-        "eyes/human/adult/brown.png",
+        "head/heads/human/male/light.png",
         "hair/bangs/male/dark_brown.png",
         "torso/clothes/longsleeve/longsleeve/male/white.png",
         "torso/jacket/frock/male/navy.png",
@@ -30,9 +30,9 @@ CHARS = {
     ],
     "holman": [
         "body/bodies/muscular.png",
-        "eyes/human/adult/brown.png",
+        "head/heads/human/male_gaunt/light.png",
         "hair/buzzcut/adult/dark_gray.png",
-        "beards/mustache/basic/dark_gray.png",
+        "beards/mustache/basic/black.png",
         "torso/clothes/longsleeve/longsleeve/male/white.png",
         "torso/jacket/frock/male/forest.png",
         "legs/pants/male/charcoal.png",
@@ -41,7 +41,7 @@ CHARS = {
     ],
     "cole": [
         "body/bodies/male.png",
-        "eyes/human/adult/brown.png",
+        "head/heads/human/male_elderly/light.png",
         "hair/bangs/male/white.png",
         "beards/beard/basic/white.png",
         "torso/clothes/longsleeve/longsleeve/male/white.png",
@@ -51,17 +51,17 @@ CHARS = {
     ],
     "ned": [
         "body/bodies/male.png",
-        "eyes/human/adult/brown.png",
+        "head/heads/human/male/light.png",
         "hair/bangslong/male/black.png",
         "torso/clothes/longsleeve/longsleeve/male/bluegray.png",
         "torso/clothes/vest/male/charcoal.png",
         "legs/pants/male/bluegray.png",
         "feet/boots/male/black.png",
-        "hat/cloth/feather_cap/adult/charcoal.png",
+        "hat/cloth/bandana2/adult/black.png",
     ],
     "betty": [
         "body/bodies/female.png",
-        "eyes/human/adult/brown.png",
+        "head/heads/human/female/light.png",
         "hair/bangs_bun/adult/chestnut.png",
         "torso/clothes/longsleeve/longsleeve/female/brown.png",
         "torso/aprons/apron/female/white.png",
@@ -70,8 +70,8 @@ CHARS = {
     ],
     "kayla": [
         "body/bodies/female.png",
-        "eyes/human/adult/brown.png",
-        "hair/curly_long/female/black.png",
+        "head/heads/human/female/light.png",
+        "hair/bangslong/female/black.png",
         "torso/clothes/longsleeve/longsleeve/female/bluegray.png",
         "legs/skirts/plain/female/charcoal.png",
         "feet/shoes/female/brown.png",
@@ -79,7 +79,7 @@ CHARS = {
     ],
     "tom": [
         "body/bodies/muscular.png",
-        "eyes/human/adult/brown.png",
+        "head/heads/human/male_plump/light.png",
         "hair/bangs/male/gray.png",
         "beards/beard/basic/white.png",
         "torso/jacket/frock/male/walnut.png",
@@ -90,6 +90,16 @@ CHARS = {
 
 
 def compose(layers):
+    # LPC 原序：身体 → 头 → 眼 → 头发 → 衣帽
+    eyes = []
+    rest = [l for l in layers if not l.startswith("eyes/")]
+    if eyes:
+        cut = 0
+        for i, l in enumerate(rest):
+            if l.startswith("hair/"):
+                cut = i + 1
+        rest[cut:cut] = eyes
+    layers = rest
     base = None
     for rel in layers:
         p = os.path.join(SRC, rel)
@@ -126,6 +136,14 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     for cid, layers in CHARS.items():
         sheet = grade(compose(layers))
+        if cid == "ned":
+            # 鸭舌帽底座带一根红羽毛，抹掉，改成炭灰帽
+            px = sheet.load()
+            for y in range(sheet.height):
+                for x in range(sheet.width):
+                    r, g, b, a = px[x, y]
+                    if a and r > 100 and g < 90 and b < 90:
+                        px[x, y] = (52, 52, 58, a)
         out = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
         for r, name in enumerate(["down", "up", "left", "right"]):
             for c, col in enumerate(COLS):
