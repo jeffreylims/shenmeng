@@ -157,6 +157,7 @@ public partial class Game1 : Game
             ? new Vector2(9 * T + T * 0.5f, 10 * T + T * 0.5f)
             : new Vector2((27 + 15) * T + T * 0.5f, (22 - 1) * T + T * 0.5f);
         BuildNpcs();
+        BuildLights();
         if (_at != null)
         {
             var xy = _at.Split(',');
@@ -600,18 +601,18 @@ public partial class Game1 : Game
                 if (_map.At(x, y) == 'w')
                 {
                     bool lit = !_map.IsRoom;   // 夜里住户的窗是暖的
-                    _lights.Add((new Vector2(x * T + T / 2f, y * T + T / 2f + 18), lit ? 96f : 78f, lit));
+                    _lights.Add((new Vector2(x * T + T / 2f, y * T + T / 2f + 18), lit ? 58f : 50f, lit));
                 }
         // 火与灯机：暖光
         foreach (var pr in Props.All)
         {
             if (pr.room != _scene) continue;
             if (pr.kind == "fireplace")
-                _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.95f) * T), 210f, true));
+                _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.95f) * T), 240f, true));
             else if (pr.kind == "machine")
                 _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.45f) * T), 110f, true));
             else if (pr.kind == "lamp" || pr.kind == "candle")
-                _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.3f) * T), pr.kind == "candle" ? 74f : 92f, true));
+                _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.3f) * T), pr.kind == "candle" ? 92f : 108f, true));
         }
         // 室内补两盏吊灯式环境光，别让屋子平铺一块色
         if (_map.IsRoom && _lights.Count < 3)
@@ -643,7 +644,7 @@ public partial class Game1 : Game
                 if (tex == null) continue;
                 int d = (int)(r * 2);
                 _sb.Draw(tex, new Rectangle((int)(p.X - _cam.X - r), (int)(p.Y - _cam.Y - r), d, d),
-                    (warm ? new Color(255, 208, 148) : new Color(150, 182, 218)) * (1.15f * (0.4f + lf)));
+                    (warm ? new Color(255, 208, 148) : new Color(150, 182, 218)) * (0.62f + 0.40f * lf));
             }
             _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(26, 21, 14));
             if (_map.IsRoom)
