@@ -10,7 +10,7 @@ public enum Act
 {
     Confirm, Back, MenuUp, MenuDown,
     AbilityBack, AbilityRes, AbilityScan, AbilityGhost,
-    Case, DreamMap, Save, Load
+    Case, DreamMap, Save, Load, Ambient
 }
 
 public struct InputFrame
@@ -18,7 +18,7 @@ public struct InputFrame
     public Vector2 Move;
     public bool Confirm, Back, MenuUp, MenuDown;
     public bool AbBack, AbRes, AbScan, AbGhost;
-    public bool Case, Map, Save, Load;
+    public bool Case, Map, Save, Load, Ambient;
     public bool Any => Confirm || Back || MenuUp || MenuDown || AbBack || AbRes || AbScan || AbGhost || Case || Map;
 
     // 触屏虚拟键（内部 640×360 坐标）
@@ -32,6 +32,11 @@ public struct InputFrame
     public static readonly Rectangle BtnA = new(516, 250, 46, 46);
     public static readonly Rectangle BtnB = new(570, 254, 42, 42);
     public static readonly Rectangle BtnCase = new(470, 210, 46, 30);
+    public static readonly Rectangle[] AbilityBtns =
+    {
+        new(584, 128, 48, 22), new(584, 154, 48, 22),
+        new(584, 180, 48, 22), new(584, 206, 48, 22),
+    };
 
     public static readonly (Act act, string label)[] TouchHints =
     {
@@ -68,6 +73,7 @@ public struct InputFrame
         f.Map = Hit(Keys.M);
         f.Save = Hit(Keys.F5);
         f.Load = Hit(Keys.F9);
+        f.Ambient = Hit(Keys.N);
 
         // ---- 手柄 ----
         var stick = gp.ThumbSticks.Left;
@@ -89,12 +95,14 @@ public struct InputFrame
         f.AbGhost |= gp.Triggers.Right > 0.35f && gpp.Triggers.Right <= 0.35f;
         f.Case |= PadHit(Buttons.X);
         f.Map |= PadHit(Buttons.Y);
+        f.Ambient |= PadHit(Buttons.Back);
 
         // ---- 触屏 ----
         if (touchMode)
         {
             var tmove = Vector2.Zero;
             bool hitA = false, hitB = false, hitCase = false;
+            bool[] hitAb = new bool[4];
             foreach (var t in touch)
             {
                 if (t.State != TouchLocationState.Pressed && t.State != TouchLocationState.Moved) continue;
@@ -105,11 +113,14 @@ public struct InputFrame
                 if (BtnA.Contains(t.Position)) hitA = true;
                 if (BtnB.Contains(t.Position)) hitB = true;
                 if (BtnCase.Contains(t.Position)) hitCase = true;
+                for (int i = 0; i < AbilityBtns.Length; i++)
+                    if (AbilityBtns[i].Contains(t.Position)) hitAb[i] = true;
             }
             if (tmove != Vector2.Zero) f.Move = tmove;
             if (hitA) f.Confirm = true;
             if (hitB) f.Back = true;
             if (hitCase) f.Case = true;
+            f.AbBack |= hitAb[0]; f.AbRes |= hitAb[1]; f.AbScan |= hitAb[2]; f.AbGhost |= hitAb[3];
         }
 
         leftStickMenu(ref f, menuMode);

@@ -17,6 +17,7 @@ public static class Terrain
         if (c == 'T' || c == 'L') return true;
         if (c == '~') return true;
         if (c == 'x') return true;
+        if (c == 'k') return true;
         return false;
     }
 
@@ -60,6 +61,7 @@ public static class Terrain
                 if (m.At(x, y + 1) == '.') return "grass_sand_s";
                 return "sand0";
             case '~': return "water0";
+            case 'k':
             case 'r':
                 {
                     char up = m.At(x, y - 1);

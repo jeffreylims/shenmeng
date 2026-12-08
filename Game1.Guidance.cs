@@ -207,6 +207,8 @@ public partial class Game1
                     _sb.Draw(_px, new Rectangle(cx + sxy * 13 - (sxy < 0 ? 7 : 0), cy + sy * 13, 7, 1), c);
                     _sb.Draw(_px, new Rectangle(cx + sxy * 13, cy + sy * 13 - (sy < 0 ? 7 : 0), 1, 7), c);
                 }
+            var target = new Vector2(o.pos[0] * T + T / 2f, o.pos[1] * T + T / 2f);
+            if (Vector2.Distance(_heroPos, target) > 112f) continue;   // 只在走近时出标签，别糊满场景
             string lbl = id switch { "body" => "遗体", "chair" => "椅子", "watch" => "怀表", "window" => "窗栓", _ => "" };
             int lw2 = PixelFont.Measure(lbl);
             PixelFont.Draw(_sb, lbl, cx - lw2 / 2, cy - 27, new Color(238, 224, 190));
@@ -294,12 +296,23 @@ public partial class Game1
         foreach (var s in DreamRoute.Spots)
         {
             float heat = DreamRoute.Heat(s, _driftT, _driftSeed);
-            _sb.Draw(_px, new Rectangle(x + 14, ry + 3, 3, 3), new Color(160, 200, 224));
-            PixelFont.Draw(_sb, s.Label, x + 26, ry, new Color(206, 222, 236));
-            int barw = 70;
-            _sb.Draw(_px, new Rectangle(x + w - 96, ry + 4, barw, 4), new Color(46, 56, 68));
-            _sb.Draw(_px, new Rectangle(x + w - 96, ry + 4, (int)(barw * heat), 4), new Color(150, 196, 226));
-            ry += 20;
+            var thumb = Px.Get(Px.MapThumb, s.Scene);
+            var box = new Rectangle(x + 14, ry, 64, 48);
+            if (thumb != null)
+            {
+                _sb.Draw(_px, new Rectangle(box.X - 1, box.Y - 1, box.Width + 2, box.Height + 2), new Color(58, 70, 84, 220));
+                _sb.Draw(thumb, box, Color.White);
+            }
+            else
+            {
+                _sb.Draw(_px, box, new Color(30, 38, 46));
+            }
+            PixelFont.Draw(_sb, s.Label, x + 88, ry + 6, new Color(206, 222, 236));
+            PixelFont.Draw(_sb, $"漂移 {heat * 100:0}%", x + 88, ry + 24, new Color(140, 170, 192));
+            int barw = 96;
+            _sb.Draw(_px, new Rectangle(x + w - 96, ry + 40, barw, 4), new Color(46, 56, 68));
+            _sb.Draw(_px, new Rectangle(x + w - 96, ry + 40, (int)(barw * heat), 4), new Color(150, 196, 226));
+            ry += 54;
         }
         ry += 6;
         _sb.Draw(_px, new Rectangle(x + 14, ry, w - 28, 1), new Color(80, 100, 116));

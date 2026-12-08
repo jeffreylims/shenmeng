@@ -37,6 +37,16 @@ public partial class Game1
             }
         }
 
+        // 四能力
+        string[] abNames = { "回溯", "共鸣", "扫描", "重影" };
+        for (int i = 0; i < InputFrame.AbilityBtns.Length; i++)
+        {
+            var r = InputFrame.AbilityBtns[i];
+            FillRect(r, fill);
+            FrameRect(r, line);
+            PixelFont.Draw(_sb, abNames[i], MidX(abNames[i], r), r.Y + 4, line);
+        }
+
         // A / B
         Circle(InputFrame.BtnA, fill, line);
         Circle(InputFrame.BtnB, fill, line);

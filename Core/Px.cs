@@ -19,6 +19,7 @@ public static class Px
     public static readonly Dictionary<string, Texture2D> PortraitHi = new();
     public static readonly Dictionary<string, Texture2D> Decor = new();
     public static readonly Dictionary<string, Texture2D> Fx = new();
+    public static readonly Dictionary<string, Texture2D> MapThumb = new();
 
     public static void Load(GraphicsDevice gd, string root)
     {
@@ -30,6 +31,7 @@ public static class Px
         LoadDir(gd, Path.Combine(root, "assets/px2/portraits/hi"), PortraitHi);
         LoadDir(gd, Path.Combine(root, "assets/px2/decor"), Decor);
         LoadDir(gd, Path.Combine(root, "assets/px2/fx"), Fx);
+        LoadDir(gd, Path.Combine(root, "assets/px2/mapthumbs"), MapThumb);
     }
 
     static void LoadDir(GraphicsDevice gd, string dir, Dictionary<string, Texture2D> into)

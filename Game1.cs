@@ -351,6 +351,7 @@ public partial class Game1 : Game
         bool pressedJ = _in.Case;
         bool pressedF5 = _in.Save;
         bool pressedF9 = _in.Load;
+        if (_in.Ambient) Sfx.ToggleAmbient();
         if (pressedF5) SaveGame();
         if (pressedF9) LoadGame();
         bool prsR = _in.AbBack;

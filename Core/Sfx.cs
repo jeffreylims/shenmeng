@@ -12,6 +12,7 @@ public static class Sfx
     public static bool Muted;
 
     static readonly Dictionary<string, SoundEffect> All = new();
+    static SoundEffectInstance _amb;
 
     public static int Loaded => All.Count;
     public static int Found { get; private set; }
@@ -19,6 +20,8 @@ public static class Sfx
     public static void Load(string root)
     {
         All.Clear();
+        try { _amb?.Dispose(); } catch { }
+        _amb = null;
         Found = 0;
         var dir = Path.Combine(root, "assets/audio");
         if (!Directory.Exists(dir)) return;
@@ -35,6 +38,25 @@ public static class Sfx
                 // 没有音频设备 / 文件坏掉：这一条就不加载
             }
         }
+    }
+
+    public static bool AmbientOn { get; private set; }
+
+    public static void ToggleAmbient()
+    {
+        AmbientOn = !AmbientOn;
+        try
+        {
+            if (_amb == null && All.TryGetValue("ambient_waves", out var se))
+            {
+                _amb = se.CreateInstance();
+                _amb.IsLooped = true;
+                _amb.Volume = 0.35f * Master;
+            }
+            if (_amb == null) return;
+            if (AmbientOn) _amb.Play(); else _amb.Pause();
+        }
+        catch { }
     }
 
     public static void Play(string name, float volume = 1f)

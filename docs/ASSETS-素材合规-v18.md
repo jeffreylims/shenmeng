@@ -16,6 +16,8 @@
 | 特效贴图（光晕/暗角/扫描环等） | 8 · `px2/fx/` | 程序生成（`InitAbilityFx`、PIL 光晕） | 项目自有 | 无 | 可 |
 | 点阵字体图集 | 2 · `px2/font/font12.png` + `.json` | Noto Sans CJK 二值化派生（`tools/gen_px_font.py`） | **SIL OFL 1.1** | 保留许可说明，见 `font/LICENSE-OFL.txt` | 可，随附 OFL |
 | 音效占位 | 10 · `assets/audio/*.wav` | 本项目脚本合成正弦/噪声 | **CC0（项目自行释出）** | 无 | 可，可整条替换 |
+| 梦图小图 | 7 · `px2/mapthumbs/` | 本项目脚本按地图+家具生成（`tools/gen_map_thumbs.py`） | 项目自有 | 无 | 可 |
+| 环境底噪 | 1 · `assets/audio/ambient_waves.wav` | 本项目脚本合成 | CC0 | 无 | 可 |
 | 过场画面 | 3 段 · 代码程序绘制（`Game1.Cutscene.cs`） | 项目原创 | 项目自有 | 无 | 可 |
 
 ## 二、结论

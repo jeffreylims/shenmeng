@@ -10,7 +10,13 @@ public partial class Game1
 {
     const string FakeClue = "镇上的说法";
     const string ReverseClue = "被删的那一页";
-    const string FakeText = "心疾发作，自己倒下。说法太顺，像背过一遍。";
+    static readonly string[] FakeTexts =
+    {
+        "心疾发作，自己倒下。说法太顺，像背过一遍。",
+        "灯灭得太快，他自己慌了，脚下一滑。可鞋底是干的。",
+        "没人进过屋，是他自己把椅子撞翻的。椅子腿却说不是。"
+    };
+    string FakeText => FakeTexts[Math.Clamp(_layer - 1, 0, FakeTexts.Length - 1)];
     int _layer = 1;
     int _wrongLinks;
     string _layerToast;
@@ -79,6 +85,8 @@ public partial class Game1
         _driftSeed = _layer * 7 + 3;
         _driftT = 0f;
         _clueMark.Remove(FakeClue);
+        _clues.RemoveAll(c => c.Split('｜')[0] == FakeClue);
+        SeedFakeClue();
         _layerToast = $"第 {_layer} 层 · {why}　下一层梦更容易看清。";
         _layerToastT = 5f;
         _awake = false;

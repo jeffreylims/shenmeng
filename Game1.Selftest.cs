@@ -258,6 +258,20 @@ public partial class Game1
         Chk("轮回 · 挂错三次强制苏醒（稳定度归零）", _awake && Dream.Stable == 0 && _wrongLinks == 0);
         _awake = false; Dream.Reset();
 
+                // 19) 本轮补项：梦图小图、触屏能力键、礁石实体、伪线索分层文案
+        Chk($"梦图 · 地点小图 {Px.MapThumb.Count} 张", Px.MapThumb.Count >= 7);
+        var touchAb = InputFrame.Read(default, default, default, default, new TouchCollection(new[]
+        {
+            new TouchLocation(1, TouchLocationState.Pressed, new Vector2(InputFrame.AbilityBtns[0].Center.X, InputFrame.AbilityBtns[0].Center.Y))
+        }), true, false);
+        Chk("触屏 · 能力键映射到回溯", touchAb.AbBack && !touchAb.AbRes);
+        int oldLayer = _layer; _layer = 3;
+        Chk("伪线索 · 分层换文案", FakeText == FakeTexts[2]);
+        _layer = oldLayer;
+        EnterScene("island", 24, 9);
+        Chk("礁石 · 滩面礁石格不可穿行", Terrain.IsSolid(_map, 26, 8) && Terrain.IsSolid(_map, 31, 7));
+        EnterScene("room_office", 12, 8);
+
         // 17) 音频：目录缺失 / 文件缺失都不崩
         string audioDir = Path.Combine(RootDir(), "assets/audio");
         bool hadAudio = Directory.Exists(audioDir);
