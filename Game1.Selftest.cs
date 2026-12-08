@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+using Microsoft.Xna.Framework.Input.Touch;
 
 namespace 深梦物语;
 
@@ -247,6 +249,43 @@ public partial class Game1
         _choice = 0; Chk("埋点 · 告诉后折角平整", !RecordFolded);
         _choice = 1; Chk("埋点 · 瞒下后折角已折", RecordFolded);
         _choice = -1;
+
+        // 17) 音频：目录缺失 / 文件缺失都不崩
+        string audioDir = Path.Combine(RootDir(), "assets/audio");
+        bool hadAudio = Directory.Exists(audioDir);
+        var bak = audioDir + "_bak";
+        if (hadAudio) Directory.Move(audioDir, bak);
+        try
+        {
+            Sfx.Load(RootDir());
+            Sfx.Play("step", 0.5f);
+            Chk("音频 · 目录缺失不崩、播放静默", Sfx.Loaded == 0);
+        }
+        finally
+        {
+            if (hadAudio && Directory.Exists(bak)) Directory.Move(bak, audioDir);
+        }
+        Sfx.Load(RootDir());
+        Chk($"音频 · 占位音效在位（{Sfx.Found} 条，已装载 {Sfx.Loaded}）", Sfx.Found >= 8);
+
+        // 18) 输入：动作枚举齐全，触屏/手柄都能映射到动作
+        int acts = Enum.GetValues<Act>().Length;
+        Chk($"输入 · 动作枚举齐全（{acts} 个）", acts >= 12 && Enum.IsDefined(Act.Confirm) && Enum.IsDefined(Act.Case));
+        var touchA = InputFrame.Read(default, default, default, default, new TouchCollection(new[]
+        {
+            new TouchLocation(1, TouchLocationState.Pressed, new Vector2(InputFrame.BtnA.Center.X, InputFrame.BtnA.Center.Y))
+        }), true, false);
+        Chk("输入 · 触屏 A 键映射到确认", touchA.Confirm && !touchA.Back);
+        var touchB = InputFrame.Read(default, default, default, default, new TouchCollection(new[]
+        {
+            new TouchLocation(1, TouchLocationState.Pressed, new Vector2(InputFrame.BtnB.Center.X, InputFrame.BtnB.Center.Y))
+        }), true, false);
+        Chk("输入 · 触屏 B 键映射到返回", touchB.Back && !touchB.Confirm);
+        var pad = new GamePadState(new GamePadThumbSticks(new Vector2(-0.8f, 0f), Vector2.Zero),
+            new GamePadTriggers(0f, 0f), new GamePadButtons(Buttons.A), new GamePadDPad());
+        var padPrev = new GamePadState();
+        var gpFrame = InputFrame.Read(default, default, pad, padPrev, default, false, false);
+        Chk("输入 · 手柄 A 键 + 左摇杆映射", gpFrame.Confirm && gpFrame.Move.X < -0.5f);
 
         try { File.Delete(SavePath); } catch { }
         Console.WriteLine(fail == 0 ? "FAILS:0" : $"FAILS:{fail}");

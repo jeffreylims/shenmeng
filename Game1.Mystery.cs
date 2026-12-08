@@ -41,6 +41,7 @@ public partial class Game1
             : next == 1 ? $"{name}：记作存疑。"
             : $"{name}：记作已排除。";
         _caseMsgBad = false;
+        if (next == 2) Sfx.Play("wrong", 0.7f);
     }
 
     /// <summary>拿到新证物后检查：反面物证凑齐一组，才拼回被删的那一页。</summary>

@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using Microsoft.Xna.Framework.Input.Touch;
 
 namespace 深梦物语;
 
@@ -53,6 +54,10 @@ public partial class Game1 : Game
     readonly List<(Vector2 pos, float r, bool warm)> _lights = new();   // 平行：每条线索对应 ev
     bool _showEnding;
     KeyboardState _prevKb;
+    GamePadState _prevGp;
+    InputFrame _in;
+    bool _touchMode;
+    float _stepAcc;
 
     readonly string _startScene;
     string _scene;
@@ -78,7 +83,7 @@ public partial class Game1 : Game
     Vector2 _walkDir = Vector2.Zero;
     public Game1(string shotPath = null, int shotFrames = 0, string startScene = "village", bool demoTalk = false,
         bool demoCase = false, string at = null, string walk = null, bool noNarr = false, bool doSave = false, string demoConfront = null, string demoEnding = null,
-        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false)
+        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false, bool demoTouch = false)
     {
         _demoBrief = demoBrief;
         _demoMap = demoMap;
@@ -87,6 +92,7 @@ public partial class Game1 : Game
         _demoOutcome = demoOutcome;
         _demoCut = demoCut;
         _demoRecord = demoRecord;
+        _touchMode = demoTouch;
         _caseEmpty = caseEmpty;
         _demoAbility = demoAbility;
         _demoStable = demoStable;
@@ -145,6 +151,8 @@ public partial class Game1 : Game
 
         var root = RootDir();
         Px.Load(GraphicsDevice, root);
+        Sfx.Load(root);
+        _touchMode |= TouchPanel.GetCapabilities().IsConnected;
         LoadCuts();
 
         Data.Load(Path.Combine(root, "assets/data.json"));
@@ -335,19 +343,21 @@ public partial class Game1 : Game
         if (_narrT > 0) _narrT -= dt;
 
         var kb = Keyboard.GetState();
+        var gp = GamePad.GetState(PlayerIndex.One);
+        _in = InputFrame.Read(kb, _prevKb, gp, _prevGp, TouchPanel.GetState(), _touchMode, _showCase || _dreamMap);
         if (kb.IsKeyDown(Keys.Escape) && !_showCase) { SaveGame(); Exit(); }
 
-        bool pressedSpace = kb.IsKeyDown(Keys.Space) && !_prevKb.IsKeyDown(Keys.Space);
-        bool pressedJ = kb.IsKeyDown(Keys.J) && !_prevKb.IsKeyDown(Keys.J);
-        bool pressedF5 = kb.IsKeyDown(Keys.F5) && !_prevKb.IsKeyDown(Keys.F5);
-        bool pressedF9 = kb.IsKeyDown(Keys.F9) && !_prevKb.IsKeyDown(Keys.F9);
+        bool pressedSpace = _in.Confirm;
+        bool pressedJ = _in.Case;
+        bool pressedF5 = _in.Save;
+        bool pressedF9 = _in.Load;
         if (pressedF5) SaveGame();
         if (pressedF9) LoadGame();
-        bool prsR = kb.IsKeyDown(Keys.R) && !_prevKb.IsKeyDown(Keys.R);
-        bool prsC = kb.IsKeyDown(Keys.C) && !_prevKb.IsKeyDown(Keys.C);
-        bool prsQ = kb.IsKeyDown(Keys.Q) && !_prevKb.IsKeyDown(Keys.Q);
-        bool prsG = kb.IsKeyDown(Keys.G) && !_prevKb.IsKeyDown(Keys.G);
-        bool prsM = kb.IsKeyDown(Keys.M) && !_prevKb.IsKeyDown(Keys.M);
+        bool prsR = _in.AbBack;
+        bool prsC = _in.AbRes;
+        bool prsQ = _in.AbScan;
+        bool prsG = _in.AbGhost;
+        bool prsM = _in.Map;
         UpdateDream(dt);
         UpdateGuidance(dt);
         UpdateLayerToast(dt);
@@ -355,6 +365,7 @@ public partial class Game1 : Game
         if (UpdateCut(dt, pressedSpace, pressedEnter))
         {
             _prevKb = kb;
+            _prevGp = gp;
             base.Update(gt);
             return;
         }
@@ -391,7 +402,7 @@ public partial class Game1 : Game
                 bool up = kb.IsKeyDown(Keys.Up) && !_prevKb.IsKeyDown(Keys.Up);
                 bool down = kb.IsKeyDown(Keys.Down) && !_prevKb.IsKeyDown(Keys.Down);
                 if (up || down) _choiceSel = down ? 1 : 0;
-                if (pressedEnter || pressedSpace) { _choice = _choiceSel; _choiceOpen = false; SaveGame(); }
+                if (pressedEnter || pressedSpace) { _choice = _choiceSel; _choiceOpen = false; Sfx.Play("choice", 0.8f); SaveGame(); }
             }
             else if (_verdict == 1 && _choice < 0)
             {
@@ -521,11 +532,7 @@ public partial class Game1 : Game
             else if (!_showCase) TryInteract();
         }
 
-        var mv = Vector2.Zero;
-        if (kb.IsKeyDown(Keys.W) || kb.IsKeyDown(Keys.Up)) mv.Y -= 1;
-        if (kb.IsKeyDown(Keys.S) || kb.IsKeyDown(Keys.Down)) mv.Y += 1;
-        if (kb.IsKeyDown(Keys.A) || kb.IsKeyDown(Keys.Left)) mv.X -= 1;
-        if (kb.IsKeyDown(Keys.D) || kb.IsKeyDown(Keys.Right)) mv.X += 1;
+        var mv = _in.Move;
 
         if (_walkDir != Vector2.Zero) mv = _walkDir;
         _walking = mv != Vector2.Zero;
@@ -535,6 +542,8 @@ public partial class Game1 : Game
             _face = MathF.Abs(mv.X) > MathF.Abs(mv.Y)
                 ? new Vector2(MathF.Sign(mv.X), 0)
                 : new Vector2(0, MathF.Sign(mv.Y));
+            _stepAcc += 120f * (float)dt;
+            if (_stepAcc > 26f) { _stepAcc = 0f; Sfx.Play("step", 0.45f); }
             var np = _heroPos + mv * 120f * (float)dt;
             if (!Blocked(np)) _heroPos = np;
         }
@@ -728,6 +737,7 @@ public partial class Game1 : Game
         DrawFirstSight();
         DrawAbilityFx();
         DrawHud();
+        DrawTouch();
         if (_cutKey == null)
         {
             DrawGuide();
@@ -836,6 +846,7 @@ public partial class Game1 : Game
 
     void TryInteract()
     {
+        Sfx.Play("look", 0.55f);
         // 1) 现场物件：最近的一件，60px
         var obj = NearestObj(60f);
         string bestId = null;
@@ -863,6 +874,7 @@ public partial class Game1 : Game
             if (fresh)
             {
                 _evidence.Add(obj.ev);
+                Sfx.Play("evidence", 0.8f);
                 _clues.Add(obj.name + "｜" + obj.view);
                 _clueEv.Add(obj.ev);
                 AfterEvidence();
@@ -1342,10 +1354,11 @@ public partial class Game1 : Game
         }
         else
         {
-            string ab = "WASD 走   空格 走近看";
+            string ab = HintText("WASD 走   空格 走近看");
             int aw2 = PixelFont.Measure(ab);
-            _sb.Draw(_px, new Rectangle(8, VH - 28, aw2 + 12, 18), new Color(0, 0, 0, 120));
-            PixelFont.Draw(_sb, ab, 14, VH - 26, new Color(208, 196, 170));
+            int hy = _touchMode ? VH - 128 : VH - 26;
+            _sb.Draw(_px, new Rectangle(8, hy - 2, aw2 + 12, 18), new Color(0, 0, 0, 120));
+            PixelFont.Draw(_sb, ab, 14, hy, new Color(208, 196, 170));
         }
 
         if (_showCase) { DrawCase(); return; }
@@ -1384,16 +1397,16 @@ public partial class Game1 : Game
             foreach (var (id, pos) in _npcs)
                 if (Vector2.Distance(_heroPos, pos) < 72f && Interact.Npcs.TryGetValue(id, out var n0))
                     near = n0.Name;
-            string hint = near != null ? $"空格 问 {near}"
+            string hint = near != null ? HintText($"空格 问 {near}")
                 : Stage switch
                 {
-                    0 => "先看遗体 · 空格 看",
+                    0 => HintText("先看遗体 · 空格 看"),
                     1 => "用 R/C/Q/G 拿关键证物",
                     2 => "找人问话 · 对质满 4 条",
-                    _ => "J 案卷 · Enter 交卷"
+                    _ => HintText("J 案卷 · Enter 交卷")
                 };
             int hw = PixelFont.Measure(hint);
-            PixelFont.DrawOutline(_sb, hint, 632 - hw, 340, new Color(224, 208, 168), new Color(0, 0, 0, 200));
+            PixelFont.DrawOutline(_sb, hint, 632 - hw, _touchMode ? 302 : 340, new Color(224, 208, 168), new Color(0, 0, 0, 200));
         }
     }
 

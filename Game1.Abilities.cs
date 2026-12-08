@@ -27,6 +27,13 @@ public partial class Game1
     void TryAbility(Ability a)
     {
         if (_awake || _showCase) return;
+        Sfx.Play(a switch
+        {
+            Ability.Back => "ab_back",
+            Ability.Echo => "ab_res",
+            Ability.Scan => "ab_scan",
+            _ => "ab_ghost",
+        }, 0.7f);
         var o = NearestObj(64f);
         if (o == null)
         {
@@ -62,6 +69,7 @@ public partial class Game1
             if (open)
             {
                 _evidence.Add(o.ev);
+                Sfx.Play("evidence", 0.8f);
                 _clues.Add(o.name + "｜" + (o.scan ?? o.view));
                 _clueEv.Add(o.ev);
                 AfterEvidence();
@@ -74,7 +82,7 @@ public partial class Game1
             }
         }
 
-        if (Dream.Stable <= 0) { _awake = true; _awakeT = 0f; }
+        if (Dream.Stable <= 0) { _awake = true; _awakeT = 0f; Sfx.Play("wake", 1f); }
     }
 
     void UpdateDream(double dt)
