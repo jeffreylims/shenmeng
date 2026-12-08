@@ -448,5 +448,140 @@
   "w": 1,
   "h": 1,
   "solid": false
+ },
+ {
+  "kind": "cup",
+  "room": "room_tavern",
+  "x": 10,
+  "y": 4,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "order_slip",
+  "room": "room_tavern",
+  "x": 14,
+  "y": 4,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "wall_antlers",
+  "room": "room_tavern",
+  "x": 8,
+  "y": 0,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "pickle_jar",
+  "room": "room_store",
+  "x": 10,
+  "y": 1,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "receipt",
+  "room": "room_store",
+  "x": 12,
+  "y": 4,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "wall_board",
+  "room": "room_store",
+  "x": 12,
+  "y": 0,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "comb",
+  "room": "room_kayla",
+  "x": 5,
+  "y": 4,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "candle",
+  "room": "room_kayla",
+  "x": 9,
+  "y": 6,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "wall_photo",
+  "room": "room_kayla",
+  "x": 5,
+  "y": 0,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "oilcan",
+  "room": "room_engine",
+  "x": 13,
+  "y": 4,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "rag",
+  "room": "room_engine",
+  "x": 5,
+  "y": 7,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "wall_shift",
+  "room": "room_engine",
+  "x": 11,
+  "y": 0,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "teacup",
+  "room": "room_office",
+  "x": 11,
+  "y": 5,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "boots",
+  "room": "room_office",
+  "x": 12,
+  "y": 9,
+  "w": 1,
+  "h": 1,
+  "solid": false
+ },
+ {
+  "kind": "wall_map",
+  "room": "room_office",
+  "x": 8,
+  "y": 1,
+  "w": 1,
+  "h": 1,
+  "solid": false
  }
 ]

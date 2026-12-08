@@ -216,6 +216,32 @@ public partial class Game1
             if (Px.Get(Px.PortraitHi, id) == null) noArt++;
         Chk($"立绘 · 七人半身像已载入（缺 {noArt}）", noArt == 0);
 
+
+        // 15c) 立绘尺寸 / 紧张态 / 家具不可站上
+        int badHi = 0, noTense = 0;
+        foreach (var id in new[] { "player", "holman", "cole", "ned", "betty", "kayla", "tom" })
+        {
+            var hi = Px.Get(Px.PortraitHi, id);
+            if (hi == null || hi.Width != 512 || hi.Height != 640) badHi++;
+            if (Px.Get(Px.PortraitHi, id + "_tense") == null) noTense++;
+        }
+        Chk($"立绘 · 七人 512×640（异常 {badHi}）", badHi == 0);
+        Chk($"立绘 · 七人紧张态齐备（缺 {noTense}）", noTense == 0);
+
+        int solidProps = 0, walkable = 0;
+        foreach (var rm in new[] { "room_tavern", "room_store", "room_kayla", "room_engine", "room_office" })
+        {
+            EnterScene(rm, 8, 8);
+            foreach (var pr in Props.All)
+            {
+                if (pr.room != rm || !pr.solid) continue;
+                solidProps++;
+                var c = new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.5f) * T);
+                if (!Blocked(c)) walkable++;
+            }
+        }
+        Chk($"家具 · 实心家具 {solidProps} 件均不可站上（可进 {walkable}）", solidProps > 14 && walkable == 0);
+
         // 16) 记忆埋点：案卷末页存在，折角跟抉择走
         Chk("埋点 · 记录页有 4 行", RecordLines.Length == 4);
         _choice = 0; Chk("埋点 · 告诉后折角平整", !RecordFolded);

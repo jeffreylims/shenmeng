@@ -83,6 +83,96 @@
    "kind": "rug",
    "name": "地毯",
    "text": "地毯一角翘着，底下压着一层细沙——这屋子离海很远。"
+  },
+  {
+   "room": "room_tavern",
+   "kind": "cup",
+   "name": "缺口陶杯",
+   "text": "杯口缺了一角，茶渍干在底上——有人喝到一半就走了。"
+  },
+  {
+   "room": "room_tavern",
+   "kind": "order_slip",
+   "name": "未结的货单",
+   "text": "一张没结的货单，字迹被水汽洇开，最后一行只写了半句。"
+  },
+  {
+   "room": "room_tavern",
+   "kind": "wall_antlers",
+   "name": "旧鹿角",
+   "text": "墙上挂的旧鹿角，落了一层灰，没人取下来擦。"
+  },
+  {
+   "room": "room_store",
+   "kind": "pickle_jar",
+   "name": "腌菜罐",
+   "text": "腌菜只剩最后两根，盖子没拧紧，酸味还在。"
+  },
+  {
+   "room": "room_store",
+   "kind": "receipt",
+   "name": "赊账单",
+   "text": "压在最下面的一张赊账单，边角被反复摸得发亮。"
+  },
+  {
+   "room": "room_store",
+   "kind": "wall_board",
+   "name": "记货黑板",
+   "text": "记货的小黑板，今天的数字擦了一半。"
+  },
+  {
+   "room": "room_kayla",
+   "kind": "comb",
+   "name": "断齿木梳",
+   "text": "木梳齿断了两根，缝里缠着一根黑头发。"
+  },
+  {
+   "room": "room_kayla",
+   "kind": "candle",
+   "name": "半截蜡烛",
+   "text": "蜡烛烧到一半就掐了，灯芯还留着一小段黑。"
+  },
+  {
+   "room": "room_kayla",
+   "kind": "wall_photo",
+   "name": "糊掉的旧照",
+   "text": "一张旧照片，人脸被水汽糊住了，只剩轮廓。"
+  },
+  {
+   "room": "room_engine",
+   "kind": "oilcan",
+   "name": "油壶",
+   "text": "油壶嘴挂着新油，壶身擦得比别的工具都干净。"
+  },
+  {
+   "room": "room_engine",
+   "kind": "rag",
+   "name": "抹布",
+   "text": "抹布上有一圈灯油的印子，还没干透。"
+  },
+  {
+   "room": "room_engine",
+   "kind": "wall_shift",
+   "name": "值班表",
+   "text": "值班表上今晚的名字被描粗过一次。"
+  },
+  {
+   "room": "room_office",
+   "kind": "teacup",
+   "name": "搪瓷缸",
+   "text": "搪瓷缸里剩一口冷茶，杯沿有一道新的磕痕。"
+  },
+  {
+   "room": "room_office",
+   "kind": "boots",
+   "name": "湿靴",
+   "text": "一双湿靴并排放着，鞋跟上的泥还没干。"
+  },
+  {
+   "room": "room_office",
+   "kind": "wall_map",
+   "name": "旧镇图",
+   "text": "镇子的旧地图，礁石那一块被铅笔圈过好几道。"
   }
  ],
  "npcs": [

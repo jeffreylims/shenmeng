@@ -163,7 +163,7 @@ public partial class Game1 : Game
             _heroPos = new Vector2(int.Parse(xy[0]) * T + T * 0.5f, int.Parse(xy[1]) * T + T * 0.5f + 8);
         }
         _tint = _scene == "island" ? new Color(172, 178, 196)
-            : _map.IsRoom ? new Color(198, 186, 168) : Night;
+            : _map.IsRoom ? new Color(228, 216, 198) : Night;
         _cam = CamTarget();
         if (_shotPath == null && !_doSave && !_selftest)
         {
@@ -305,7 +305,7 @@ public partial class Game1 : Game
         _scene = name;
         _map = MapData.Load(Path.Combine(RootDir(), "assets/maps", name + ".txt"), name);
         _heroPos = new Vector2(sx * T + T * 0.5f, sy * T + T * 0.5f);
-        _tint = name == "island" ? new Color(172, 178, 196) : _map.IsRoom ? new Color(198, 186, 168) : Night;
+        _tint = name == "island" ? new Color(172, 178, 196) : _map.IsRoom ? new Color(228, 216, 198) : Night;
         _bubbleName = null;
         _bubbleText = null;
         _showCase = false;
@@ -637,7 +637,7 @@ public partial class Game1 : Game
                     if (tex == null) continue;
                     int d = (int)(r * 2);
                     _sb.Draw(tex, new Rectangle((int)(p.X - _cam.X - r), (int)(p.Y - _cam.Y - r), d, d),
-                        (warm ? new Color(255, 208, 148) : new Color(150, 182, 218)) * (0.85f * lf));
+                        (warm ? new Color(255, 208, 148) : new Color(150, 182, 218)) * (1.15f * (0.4f + lf)));
                 }
             }
             _sb.End();
@@ -649,6 +649,9 @@ public partial class Game1 : Game
             }
             _sb.End();
             _sb.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp);
+            // 室内环境补光：把纯黑提起来，家具和地板才分得开
+            if (_map.IsRoom && !dim)
+                _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(30, 24, 16));
             // 提灯：梦越薄，全场只剩这一盏
             float lr = dim ? 104f : 58f;
             float la = dim ? 1f : 0.4f + (1f - lf) * 0.5f;
@@ -661,7 +664,9 @@ public partial class Game1 : Game
         if (vg == null) return;
         _sb.End();
         _sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.LinearClamp);
-        _sb.Draw(vg, new Rectangle(0, 0, VW, VH), Color.White * (1f + (1f - lf) * 0.42f));
+        float va = MathF.Min(1f, 0.55f + (1f - lf) * 0.30f);
+        if (_map.IsRoom) va = MathF.Min(va, 0.82f);
+        _sb.Draw(vg, new Rectangle(0, 0, VW, VH), Color.White * va);
         _sb.End();
         _sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp);
     }
@@ -691,6 +696,13 @@ public partial class Game1 : Game
         foreach (var q in pts)
         {
             if (Terrain.IsSolid(_map, (int)(q.X / T), (int)(q.Y / T))) return true;
+            // 家具实心格：脚底矩形与家具占位相交就走不进去
+            foreach (var pr in Props.All)
+            {
+                if (!pr.solid || pr.room != _map.Name) continue;
+                var r = new Rectangle(pr.x * T, pr.y * T, pr.w * T, pr.h * T);
+                if (r.Contains((int)q.X, (int)q.Y)) return true;
+            }
         }
         return false;
     }
@@ -759,7 +771,7 @@ public partial class Game1 : Game
         Console.WriteLine("shot -> " + path);
     }
 
-    static readonly Color Night = new(172, 180, 208);
+    static readonly Color Night = new(198, 198, 214);
     Color _tint = Night;
     readonly HashSet<string> _missing = new();
 
@@ -1250,7 +1262,8 @@ public partial class Game1 : Game
         _sb.Draw(_px, new Rectangle(x + 8, y + 8, pw, 1), new Color(120, 104, 74, 190));
         _sb.Draw(_px, new Rectangle(x + 8, y + 8 + ph - 1, pw, 1), new Color(60, 54, 42, 190));
         var tone = Dream.Stable < 50 ? new Color(178, 184, 200) : new Color(226, 226, 220);
-        if (Px.PortraitHi.TryGetValue(n.id, out var ph2))
+        var pk = Dream.Stable < 50 && Px.PortraitHi.ContainsKey(n.id + "_tense") ? n.id + "_tense" : n.id;
+        if (Px.PortraitHi.TryGetValue(pk, out var ph2))
             _sb.Draw(ph2, new Rectangle(x + 10, y + 10, pw - 4, ph - 4), tone);
         else if (Px.Portrait.TryGetValue(n.id, out var pl))
             _sb.Draw(pl, new Rectangle(x + 34, y + 56, 64, 64), tone);
@@ -1457,7 +1470,10 @@ public partial class Game1 : Game
             int oy = o.pos[1] * T - cy;
             // 物件底部对齐格底，宽度不超格；按纵深缩一点
             float ds = Depth.Scale((o.pos[1] + 1) * T, cy, VH);
-            int w = Math.Max(4, (int)(tex.Width * ds)), hh = Math.Max(4, (int)(tex.Height * ds));
+            bool anomaly = _map.Name == "room_office"
+                && (ObjKind(o.kind) == "corpse" || o.kind == "chair" || o.kind == "watch" || o.kind == "windowbar");
+            float k = anomaly ? 1.5f : 1.18f;
+            int w = Math.Max(4, (int)(tex.Width * ds * k)), hh = Math.Max(4, (int)(tex.Height * ds * k));
             var dst = new Rectangle(ox + T / 2 - w / 2, oy + T - hh, w, hh);
             _sb.Draw(_px, new Rectangle(dst.X + 2, dst.Bottom - 3, w - 4, 3), new Color(0, 0, 0, 70));
             _sb.Draw(tex, dst, _tint * Depth.Alpha((o.pos[1] + 1) * T, cy, VH));
@@ -1590,13 +1606,15 @@ public partial class Game1 : Game
             int sy = (int)a.pos.Y - cy;
 
             var sh = GroundShadow(a.pos);
-            _sb.Draw(_px, new Rectangle(sx - 11, sy - 4, 22, 5), new Color(sh, 105));
-            _sb.Draw(_px, new Rectangle(sx - 7, sy - 3, 15, 4), new Color(sh, 155));
-            _sb.Draw(_px, new Rectangle(sx - 4, sy - 2, 9, 3), new Color(sh, 190));
+            _sb.Draw(_px, new Rectangle(sx - 10, sy - 3, 20, 4), new Color(sh, 100));
+            _sb.Draw(_px, new Rectangle(sx - 6, sy - 2, 13, 3), new Color(sh, 150));
+            _sb.Draw(_px, new Rectangle(sx - 4, sy - 1, 9, 2), new Color(sh, 185));
 
+            // 脚底落在格子下缘；走路时重心上下 3px，不是平移滑动
+            int bob = a.walk ? (int)MathF.Round(MathF.Sin((float)(a.anim * 6.283)) * 1.6f) : 0;
             float ds2 = Depth.Scale(a.pos.Y, cy, VH);
             int dw = (int)(64 * ds2), dh = (int)(64 * ds2);
-            _sb.Draw(tex, new Rectangle(sx - dw / 2, sy - dh + (int)(6 * ds2), dw, dh),
+            _sb.Draw(tex, new Rectangle(sx - dw / 2, sy - dh + bob, dw, dh),
                      new Rectangle(col * 64, row * 64, 64, 64),
                      _tint * Depth.Alpha(a.pos.Y, cy, VH));
         }

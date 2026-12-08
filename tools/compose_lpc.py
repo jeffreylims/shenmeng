@@ -18,19 +18,22 @@ ROW = {"down": 10, "up": 8, "left": 11, "right": 9}
 COLS = [1, 3, 5, 7]
 
 CHARS = {
-    # id: 层列表（相对 spritesheets）
+    # id: 层列表（相对 spritesheets），从下往上叠
     "player": [
         "body/bodies/male.png",
-        "eyes/human/adult.png",
+        "eyes/human/adult/brown.png",
         "hair/bangs/male/dark_brown.png",
+        "torso/clothes/longsleeve/longsleeve/male/white.png",
         "torso/jacket/frock/male/navy.png",
         "legs/pants/male/charcoal.png",
         "feet/boots/male/black.png",
     ],
     "holman": [
-        "body/bodies/male.png",
-        "eyes/human/adult.png",
+        "body/bodies/muscular.png",
+        "eyes/human/adult/brown.png",
         "hair/buzzcut/adult/dark_gray.png",
+        "beards/mustache/basic/dark_gray.png",
+        "torso/clothes/longsleeve/longsleeve/male/white.png",
         "torso/jacket/frock/male/forest.png",
         "legs/pants/male/charcoal.png",
         "feet/boots/male/brown.png",
@@ -38,8 +41,9 @@ CHARS = {
     ],
     "cole": [
         "body/bodies/male.png",
-        "eyes/human/adult.png",
+        "eyes/human/adult/brown.png",
         "hair/bangs/male/white.png",
+        "beards/beard/basic/white.png",
         "torso/clothes/longsleeve/longsleeve/male/white.png",
         "torso/aprons/apron/male/brown.png",
         "legs/pants/male/brown.png",
@@ -47,35 +51,37 @@ CHARS = {
     ],
     "ned": [
         "body/bodies/male.png",
-        "eyes/human/adult.png",
+        "eyes/human/adult/brown.png",
         "hair/bangslong/male/black.png",
         "torso/clothes/longsleeve/longsleeve/male/bluegray.png",
         "torso/clothes/vest/male/charcoal.png",
         "legs/pants/male/bluegray.png",
         "feet/boots/male/black.png",
+        "hat/cloth/feather_cap/adult/charcoal.png",
     ],
     "betty": [
         "body/bodies/female.png",
-        "eyes/human/adult.png",
-        "hair/bob/adult/chestnut.png",
+        "eyes/human/adult/brown.png",
+        "hair/bangs_bun/adult/chestnut.png",
         "torso/clothes/longsleeve/longsleeve/female/brown.png",
         "torso/aprons/apron/female/white.png",
-        "legs/pants/female/brown.png",
+        "legs/skirts/plain/female/brown.png",
         "feet/shoes/female/black.png",
     ],
     "kayla": [
         "body/bodies/female.png",
-        "eyes/human/adult.png",
-        "hair/bangslong/female/black.png",
+        "eyes/human/adult/brown.png",
+        "hair/curly_long/female/black.png",
         "torso/clothes/longsleeve/longsleeve/female/bluegray.png",
-        "legs/pants/female/navy.png",
+        "legs/skirts/plain/female/charcoal.png",
         "feet/shoes/female/brown.png",
+        "cape/solid/female/bluegray.png",
     ],
     "tom": [
-        "body/bodies/male.png",
-        "eyes/human/adult.png",
+        "body/bodies/muscular.png",
+        "eyes/human/adult/brown.png",
         "hair/bangs/male/gray.png",
-        "beards/beard/basic/dark_gray.png",
+        "beards/beard/basic/white.png",
         "torso/jacket/frock/male/walnut.png",
         "legs/pants/male/brown.png",
         "feet/boots/male/brown.png",
@@ -96,7 +102,7 @@ def compose(layers):
     return base
 
 
-def grade(im, sat=0.72, val=0.94):
+def grade(im, sat=0.88, val=1.0):
     """压饱和、微降亮度，贴近灰角灯的冷灰调。"""
     import colorsys
     px = im.load()
