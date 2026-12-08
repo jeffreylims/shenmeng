@@ -272,6 +272,17 @@ public partial class Game1
         Chk("礁石 · 滩面礁石格不可穿行", Terrain.IsSolid(_map, 26, 8) && Terrain.IsSolid(_map, 31, 7));
         EnterScene("room_office", 12, 8);
 
+                var touchMap = InputFrame.Read(default, default, default, default, new TouchCollection(new[]
+        {
+            new TouchLocation(1, TouchLocationState.Pressed, new Vector2(InputFrame.BtnMap.Center.X, InputFrame.BtnMap.Center.Y))
+        }), true, false);
+        Chk("触屏 · 梦图键映射", touchMap.Map);
+        var touchSave = InputFrame.Read(default, default, default, default, new TouchCollection(new[]
+        {
+            new TouchLocation(1, TouchLocationState.Pressed, new Vector2(InputFrame.BtnSave.Center.X, InputFrame.BtnSave.Center.Y))
+        }), true, false);
+        Chk("触屏 · 存档键映射", touchSave.Save);
+
         // 17) 音频：目录缺失 / 文件缺失都不崩
         string audioDir = Path.Combine(RootDir(), "assets/audio");
         bool hadAudio = Directory.Exists(audioDir);

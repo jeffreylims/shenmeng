@@ -1450,8 +1450,15 @@ public partial class Game1 : Game
                 // 室内：墙比地板暗且偏冷，墙地才分得开
                 var tc = _tint;
                 if (_map.IsRoom && name != null && name.StartsWith("wall"))
-                    tc = new Color((int)(_tint.R * 0.78f), (int)(_tint.G * 0.80f), (int)(_tint.B * 0.90f));
+                    tc = new Color((int)(_tint.R * 0.70f), (int)(_tint.G * 0.74f), (int)(_tint.B * 0.86f));
                 _sb.Draw(tex, new Rectangle(x * T - cx, y * T - cy, T, T), tc);
+                // 墙脚压一条深色踢脚线：墙与地板不靠颜色也能分清
+                if (_map.IsRoom && name.StartsWith("wall") && name != "wall_top" && name != "wall_eave")
+                {
+                    var below = Terrain.TileName(_map, x, y + 1, _tt, out _);
+                    if (below != null && below.StartsWith("floor"))
+                        _sb.Draw(_px, new Rectangle(x * T - cx, y * T - cy + T - 3, T, 3), new Color(26, 20, 16, 210));
+                }
             }
         }
 

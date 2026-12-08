@@ -32,6 +32,8 @@ public struct InputFrame
     public static readonly Rectangle BtnA = new(516, 250, 46, 46);
     public static readonly Rectangle BtnB = new(570, 254, 42, 42);
     public static readonly Rectangle BtnCase = new(470, 210, 46, 30);
+    public static readonly Rectangle BtnMap = new(470, 178, 46, 26);
+    public static readonly Rectangle BtnSave = new(470, 146, 46, 26);
     public static readonly Rectangle[] AbilityBtns =
     {
         new(584, 128, 48, 22), new(584, 154, 48, 22),
@@ -96,6 +98,8 @@ public struct InputFrame
         f.Case |= PadHit(Buttons.X);
         f.Map |= PadHit(Buttons.Y);
         f.Ambient |= PadHit(Buttons.Back);
+        f.Save |= PadHit(Buttons.LeftStick);
+        f.Load |= PadHit(Buttons.RightStick);
 
         // ---- 触屏 ----
         if (touchMode)
@@ -103,6 +107,7 @@ public struct InputFrame
             var tmove = Vector2.Zero;
             bool hitA = false, hitB = false, hitCase = false;
             bool[] hitAb = new bool[4];
+            bool hitMap = false, hitSave = false;
             foreach (var t in touch)
             {
                 if (t.State != TouchLocationState.Pressed && t.State != TouchLocationState.Moved) continue;
@@ -113,6 +118,8 @@ public struct InputFrame
                 if (BtnA.Contains(t.Position)) hitA = true;
                 if (BtnB.Contains(t.Position)) hitB = true;
                 if (BtnCase.Contains(t.Position)) hitCase = true;
+                if (BtnMap.Contains(t.Position)) hitMap = true;
+                if (BtnSave.Contains(t.Position)) hitSave = true;
                 for (int i = 0; i < AbilityBtns.Length; i++)
                     if (AbilityBtns[i].Contains(t.Position)) hitAb[i] = true;
             }
@@ -120,6 +127,8 @@ public struct InputFrame
             if (hitA) f.Confirm = true;
             if (hitB) f.Back = true;
             if (hitCase) f.Case = true;
+            if (hitMap) f.Map = true;
+            if (hitSave) f.Save = true;
             f.AbBack |= hitAb[0]; f.AbRes |= hitAb[1]; f.AbScan |= hitAb[2]; f.AbGhost |= hitAb[3];
         }
 

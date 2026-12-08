@@ -37,6 +37,14 @@ public partial class Game1
             }
         }
 
+        // 梦图 / 存档
+        foreach (var (r, lbl) in new[] { (InputFrame.BtnMap, "梦图"), (InputFrame.BtnSave, "存档") })
+        {
+            FillRect(r, fill);
+            FrameRect(r, line);
+            PixelFont.Draw(_sb, lbl, MidX(lbl, r), r.Y + 5, line);
+        }
+
         // 四能力
         string[] abNames = { "回溯", "共鸣", "扫描", "重影" };
         for (int i = 0; i < InputFrame.AbilityBtns.Length; i++)
