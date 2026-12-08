@@ -12,6 +12,7 @@ public partial class Game1
     const string ReverseClue = "被删的那一页";
     const string FakeText = "心疾发作，自己倒下。说法太顺，像背过一遍。";
     int _layer = 1;
+    int _wrongLinks;
     string _layerToast;
     float _layerToastT;
     readonly Dictionary<string, int> _clueMark = new();   // 0 未标 1 存疑 2 已排除
@@ -54,10 +55,27 @@ public partial class Game1
         _caseMsgBad = false;
     }
 
+    /// <summary>挂错三次：梦撑不住，强制苏醒进下一层。</summary>
+    void WrongLink()
+    {
+        _wrongLinks++;
+        if (_wrongLinks < 3)
+        {
+            _caseMsg += "（挂错 " + _wrongLinks + "/3，再错就撑不住了）";
+            return;
+        }
+        Dream.Stable = 0;
+        _awake = true;
+        _awakeT = 0f;
+        _wrongLinks = 0;
+        Sfx.Play("wake", 1f);
+    }
+
     /// <summary>下一层梦：物证、足迹、标记留着；只把漂移与伪线索重置。</summary>
     void NextLayer(string why)
     {
         _layer++;
+        _wrongLinks = 0;
         _driftSeed = _layer * 7 + 3;
         _driftT = 0f;
         _clueMark.Remove(FakeClue);

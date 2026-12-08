@@ -416,7 +416,23 @@ public partial class Game1 : Game
         {
             if (PressCount >= 4)
             {
-                _verdict = Suspects[_caseSel] == "霍尔曼" ? 1 : 2;
+                var missing = new List<string>();
+                if (!_evidence.Contains("EV_WICK")) missing.Add("灯芯（谁动了灯）");
+                if (!_evidence.Contains("EV_PILL")) missing.Add("药瓶（他为什么没反抗）");
+                if (!_evidence.Contains("EV_WINDOW")) missing.Add("窗栓（人怎么出的屋）");
+                bool named = Suspects[_caseSel] == "霍尔曼";
+                _verdict = named && missing.Count == 0 ? 1 : 2;
+                if (missing.Count > 0)
+                {
+                    _caseMsg = "三件事还缺：" + string.Join("、", missing) + "。只报人名不算定罪。";
+                    _caseMsgBad = true;
+                }
+                else if (!named)
+                {
+                    _caseMsg = $"{Suspects[_caseSel]} 站不住三件事：灯芯、药瓶、窗栓都指向同一个人。";
+                    _caseMsgBad = true;
+                }
+                if (_verdict == 2) Sfx.Play("wrong", 0.8f);
                 _showEnding = true;
             }
             else
@@ -653,13 +669,13 @@ public partial class Game1 : Game
                 if (tex == null) continue;
                 int d = (int)(r * 2);
                 _sb.Draw(tex, new Rectangle((int)(p.X - _cam.X - r), (int)(p.Y - _cam.Y - r), d, d),
-                    (warm ? new Color(255, 208, 148) : new Color(150, 182, 218)) * (0.62f + 0.40f * lf));
+                    (warm ? new Color(255, 208, 148) : new Color(150, 182, 218)) * (0.38f + 0.28f * lf));
             }
             _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(26, 21, 14));
             if (_map.IsRoom)
             {
-                SoftGlow(VW * 0.30f, VH * 0.42f, 150f, new Color(255, 198, 128, 120));
-                SoftGlow(VW * 0.74f, VH * 0.30f, 132f, new Color(255, 198, 128, 96));
+                SoftGlow(VW * 0.30f, VH * 0.42f, 150f, new Color(255, 198, 128, 78));
+                SoftGlow(VW * 0.74f, VH * 0.30f, 132f, new Color(255, 198, 128, 62));
             }
         }
         float lr = dim ? 104f : 58f;
@@ -1026,6 +1042,7 @@ public partial class Game1 : Game
                 ? $"{clue} 挂不上 {person}：{link.Why}"
                 : $"{clue} 和 {person} 之间还差一层佐证。";
             _caseMsgBad = true;
+            WrongLink();
         }
         _linking = false;
         _caseFocus = 0;
@@ -1040,7 +1057,7 @@ public partial class Game1 : Game
         _sb.Draw(_px, new Rectangle(x, y, w, 2), new Color(198, 162, 96));
         _sb.Draw(_px, new Rectangle(x, y + h - 2, w, 2), new Color(198, 162, 96));
         PixelFont.Draw(_sb, "案 卷", x + 14, y + 8, new Color(238, 220, 180));
-        string head = $"{(_layer > 1 ? $"第{_layer}层 · 醒了，案子还在" : "第一夜")} · 已对质 {PressCount}/4 · 反面 {ReverseCount}/4 · 灯 {Dream.LampLeft} 次";
+        string head = $"{(_layer > 1 ? $"第{_layer}层 · 案子还在" : "第一夜")} · 对质 {PressCount}/4 · 反面 {ReverseCount}/4";
         PixelFont.Draw(_sb, head, x + w - 14 - PixelFont.Measure(head), y + 8, new Color(150, 138, 114));
 
         if (_caseFocus == 3)
@@ -1053,7 +1070,7 @@ public partial class Game1 : Game
         // 左栏：反常
         int lx = x + 14, lw = 286;
         bool focusClue = _caseFocus == 0;
-        PixelFont.Draw(_sb, $"反常 · {_clues.Count}", lx, y + 30,
+        PixelFont.Draw(_sb, $"反常 · {_clues.Count}   灯 {Dream.LampLeft}", lx, y + 30,
             focusClue ? new Color(226, 196, 132) : new Color(160, 146, 118));
         int ly = y + 48;
         int shown = 7;

@@ -250,6 +250,14 @@ public partial class Game1
         _choice = 1; Chk("埋点 · 瞒下后折角已折", RecordFolded);
         _choice = -1;
 
+                // 17) 挂错三次强制苏醒
+        _wrongLinks = 0; Dream.Stable = 100; _awake = false;
+        WrongLink(); WrongLink();
+        Chk("轮回 · 挂错两次仍醒着", !_awake && Dream.Stable > 0);
+        WrongLink();
+        Chk("轮回 · 挂错三次强制苏醒（稳定度归零）", _awake && Dream.Stable == 0 && _wrongLinks == 0);
+        _awake = false; Dream.Reset();
+
         // 17) 音频：目录缺失 / 文件缺失都不崩
         string audioDir = Path.Combine(RootDir(), "assets/audio");
         bool hadAudio = Directory.Exists(audioDir);
