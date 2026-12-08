@@ -1416,7 +1416,11 @@ public partial class Game1 : Game
                 if (name == null) continue;
                 var tex = Px.Get(Px.Tiles, name);
                 if (tex == null) { _missing.Add(name); continue; }
-                _sb.Draw(tex, new Rectangle(x * T - cx, y * T - cy, T, T), _tint);
+                // 室内：墙比地板暗且偏冷，墙地才分得开
+                var tc = _tint;
+                if (_map.IsRoom && name != null && name.StartsWith("wall"))
+                    tc = new Color((int)(_tint.R * 0.78f), (int)(_tint.G * 0.80f), (int)(_tint.B * 0.90f));
+                _sb.Draw(tex, new Rectangle(x * T - cx, y * T - cy, T, T), tc);
             }
         }
 
