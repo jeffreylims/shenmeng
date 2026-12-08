@@ -319,7 +319,7 @@ public partial class Game1 : Game
     Vector2 CamTarget()
     {
         // 相机是视口左上角：以人为中心，再往上留一点，看到头顶的房子
-        var want = new Vector2(_heroPos.X - VW * 0.5f, _heroPos.Y - VH * 0.5f - 26f);
+        var want = new Vector2(_heroPos.X - VW * 0.5f, _heroPos.Y - VH * 0.5f - (_map.IsRoom ? 86f : 26f));
         var w = _map.W * T;
         var h = _map.H * T;
         return new Vector2(
@@ -611,8 +611,8 @@ public partial class Game1 : Game
                 _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.95f) * T), 240f, true));
             else if (pr.kind == "machine")
                 _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.45f) * T), 110f, true));
-            else if (pr.kind == "lamp" || pr.kind == "candle")
-                _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.3f) * T), pr.kind == "candle" ? 92f : 108f, true));
+            else if (pr.kind == "lamp" )
+                _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.3f) * T), pr.kind == "candle" ? 62f : 108f, true));
         }
         // 室内补两盏吊灯式环境光，别让屋子平铺一块色
         if (_map.IsRoom && _lights.Count < 3)
