@@ -28,13 +28,30 @@ def box(im, x, y, w, h, c):
 
 def wall_stone():
     r = random.Random(11)
-    im = Image.new("RGBA", (T, T), C("#8d8271"))
+    im = Image.new("RGBA", (T, T), C("#b5a48a"))
     load = im.load()
-    stone = ["#988c78", "#8f8370", "#a09480", "#877b69"]
+    # 灰泥底：竖向细纹 + 斑驳
+    for y in range(T):
+        for x in range(T):
+            v = 176 + (r.randrange(-8, 9))
+            load[x, y] = (v + 8, v - 3, v - 24, 255)
+    for _ in range(40):
+        x, y = r.randrange(T), r.randrange(T)
+        put(im, x, y, C(r.choice(["#a2916f", "#c3b295", "#8f7f62"])))
+    # 半木：两侧立柱 + 顶部横梁 + 斜撑
+    for x in list(range(0, 3)) + list(range(T - 3, T)):
+        for y in range(T):
+            put(im, x, y, C("#4a3626" if x in (0, T - 1) else "#5b4430"))
+    for y in range(0, 3):
+        for x in range(T):
+            put(im, x, y, C("#4a3626" if y == 0 else "#5b4430"))
+    return im
+    load = im.load()
+    stone = ["#a2937c", "#998a74", "#ab9c85", "#8f8069"]
     # 石缝底
     for y in range(T):
         for x in range(T):
-            load[x, y] = C("#6f6455")
+            load[x, y] = C("#6a5d4c")
     bh, bw = 10, 16
     for row, y in enumerate(range(0, T, bh)):
         off = 0 if row % 2 == 0 else bw // 2
@@ -45,7 +62,7 @@ def wall_stone():
                     load[xx, yy] = C(tone)
             # 石面上缘受光、下缘压暗
             for xx in range(x + off + 1, min(T, x + off + bw)):
-                put(im, xx, y + 1, C("#ad9f8a"))
+                put(im, xx, y + 1, C("#b7a78e"))
                 put(im, xx, min(T - 1, y + bh - 1), C("#756a5a"))
     # 风化：苔点、裂纹、雨痕
     for _ in range(26):
@@ -101,7 +118,7 @@ def window():
     box(im, 4, 5, 24, 22, C("#6a4a30"))
     # 玻璃：上暖下暗，像屋里点着灯
     for y in range(6, 25):
-        k = (y - 6) / 18.0
+        k = round(((y - 6) / 18.0) * 3) / 3.0
         for x in range(6, 26):
             rr = int(255 - 26 * k)
             gg = int(214 - 62 * k)
@@ -153,21 +170,26 @@ def door():
 
 
 def roof(kind="mid"):
+    """瓦顶：横向瓦垄 + 每垄底边一道压影，不画竖缝（竖缝会把瓦读成砖）。"""
     r = random.Random(41 + (1 if kind == "mid" else 0))
-    im = Image.new("RGBA", (T, T), C("#3b3230"))
-    tiles = ["#5b4e49", "#534742", "#665751", "#4d423d"]
-    bw, bh = 8, 7
-    for row, y in enumerate(range(0, T, bh)):
-        off = 0 if row % 2 == 0 else bw // 2
-        for x in range(-bw, T, bw):
-            tone = tiles[r.randrange(len(tiles))]
-            for yy in range(y, min(T, y + bh - 1)):
-                for xx in range(x + off, min(T, x + off + bw - 1)):
-                    im.putpixel((xx, yy), C(tone))
-            for xx in range(x + off, min(T, x + off + bw - 1)):
-                put(im, xx, y, C("#7d6c62"))
-    for y in range(0, T):
-        put(im, 0, y, C("#2b2422"))
+    im = Image.new("RGBA", (T, T), C("#3f3733"))
+    for y in range(T):
+        band = (y % 8)
+        if band == 0:
+            tone = "#6a5747"
+        elif band == 1:
+            tone = "#5a493b"
+        elif band == 6:
+            tone = "#2b2320"
+        elif band == 7:
+            tone = "#241d1a"
+        else:
+            tone = "#4a3d33"
+        for x in range(T):
+            im.putpixel((x, y), C(tone))
+    for _ in range(9):
+        x = r.randrange(T)
+        put(im, x, r.randrange(2, 6), C("#77614d"))
     return im
 
 
@@ -190,7 +212,7 @@ def roof_ridge():
 def roof_eave():
     im = Image.new("RGBA", (T, T), C("#3b3230"))
     for y in range(T):
-        tone = "#6b5b54" if y < 5 else ("#4d423d" if y < 12 else "#2a2322")
+        tone = "#7a6350" if y < 5 else ("#5a4636" if y < 12 else "#2b2018")
         for x in range(T):
             im.putpixel((x, y), C(tone))
     for x in range(0, T, 5):

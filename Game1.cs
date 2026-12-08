@@ -610,8 +610,14 @@ public partial class Game1 : Game
                 _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.95f) * T), 210f, true));
             else if (pr.kind == "machine")
                 _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.45f) * T), 110f, true));
-            else if (pr.kind == "lamp")
-                _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.3f) * T), 92f, true));
+            else if (pr.kind == "lamp" || pr.kind == "candle")
+                _lights.Add((new Vector2((pr.x + pr.w * 0.5f) * T, (pr.y + pr.h * 0.3f) * T), pr.kind == "candle" ? 74f : 92f, true));
+        }
+        // 室内补两盏吊灯式环境光，别让屋子平铺一块色
+        if (_map.IsRoom && _lights.Count < 3)
+        {
+            _lights.Add((new Vector2(_map.W * T * 0.28f, _map.H * T * 0.35f), 150f, true));
+            _lights.Add((new Vector2(_map.W * T * 0.72f, _map.H * T * 0.35f), 150f, true));
         }
         // 室外路灯
         if (_scene == "village")
@@ -625,49 +631,52 @@ public partial class Game1 : Game
     {
         float lf = LightFactor;
         bool dim = Dream.Stable <= 20;
-        if (_lights.Count > 0 || Dream.Stable < 100)
+
+        // 1) 叠加光：灯、暖光池、提灯。始终画，房间没有灯也要有光
+        _sb.End();
+        _sb.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp);
+        if (!dim)
         {
-            _sb.End();
-            _sb.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp);
-            if (!dim)
+            foreach (var (p, r, warm) in _lights)
             {
-                foreach (var (p, r, warm) in _lights)
-                {
-                    var tex = Px.Get(Px.Fx, warm ? "light_warm" : "light_cold");
-                    if (tex == null) continue;
-                    int d = (int)(r * 2);
-                    _sb.Draw(tex, new Rectangle((int)(p.X - _cam.X - r), (int)(p.Y - _cam.Y - r), d, d),
-                        (warm ? new Color(255, 208, 148) : new Color(150, 182, 218)) * (1.15f * (0.4f + lf)));
-                }
+                var tex = Px.Get(Px.Fx, warm ? "light_warm" : "light_cold");
+                if (tex == null) continue;
+                int d = (int)(r * 2);
+                _sb.Draw(tex, new Rectangle((int)(p.X - _cam.X - r), (int)(p.Y - _cam.Y - r), d, d),
+                    (warm ? new Color(255, 208, 148) : new Color(150, 182, 218)) * (1.15f * (0.4f + lf)));
             }
-            _sb.End();
-            _sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
-            if (dim)
+            _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(26, 21, 14));
+            if (_map.IsRoom)
             {
-                float k = 1f - Dream.Stable / 20f;
-                _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(2, 4, 9) * (0.5f + 0.22f * k));
+                SoftGlow(VW * 0.30f, VH * 0.42f, 150f, new Color(255, 198, 128, 120));
+                SoftGlow(VW * 0.74f, VH * 0.30f, 132f, new Color(255, 198, 128, 96));
             }
-            _sb.End();
-            _sb.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp);
-            // 室内环境补光：把纯黑提起来，家具和地板才分得开
-            if (_map.IsRoom && !dim)
-                _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(30, 24, 16));
-            // 提灯：梦越薄，全场只剩这一盏
-            float lr = dim ? 104f : 58f;
-            float la = dim ? 1f : 0.4f + (1f - lf) * 0.5f;
-            SoftGlow(_heroPos.X - _cam.X, _heroPos.Y - _cam.Y - 12, lr,
-                new Color(255, 208, 150) * la);
-            _sb.End();
-            _sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp);
         }
+        float lr = dim ? 104f : 58f;
+        float la = dim ? 1f : 0.4f + (1f - lf) * 0.5f;
+        SoftGlow(_heroPos.X - _cam.X, _heroPos.Y - _cam.Y - 12, lr,
+            new Color(255, 208, 150) * la);
+        _sb.End();
+
+        // 2) 梦薄时的压黑
+        if (dim)
+        {
+            _sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+            float k = 1f - Dream.Stable / 20f;
+            _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(2, 4, 9) * (0.5f + 0.22f * k));
+            _sb.End();
+        }
+
+        // 3) 暗角
         var vg = Px.Get(Px.Fx, "vignette");
-        if (vg == null) return;
-        _sb.End();
-        _sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.LinearClamp);
-        float va = MathF.Min(1f, 0.55f + (1f - lf) * 0.30f);
-        if (_map.IsRoom) va = MathF.Min(va, 0.82f);
-        _sb.Draw(vg, new Rectangle(0, 0, VW, VH), Color.White * va);
-        _sb.End();
+        if (vg != null)
+        {
+            _sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.LinearClamp);
+            float va = MathF.Min(1f, 0.55f + (1f - lf) * 0.30f);
+            if (_map.IsRoom) va = MathF.Min(va, 0.82f);
+            _sb.Draw(vg, new Rectangle(0, 0, VW, VH), Color.White * va);
+            _sb.End();
+        }
         _sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp);
     }
 
@@ -771,7 +780,7 @@ public partial class Game1 : Game
         Console.WriteLine("shot -> " + path);
     }
 
-    static readonly Color Night = new(198, 198, 214);
+    static readonly Color Night = new(202, 194, 186);
     Color _tint = Night;
     readonly HashSet<string> _missing = new();
 
