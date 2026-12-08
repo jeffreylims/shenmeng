@@ -71,7 +71,27 @@ partial class Game1
         // 先铺满黑底，再让过场图淡入：淡入时不会把实机画面一起透出来
         _sb.Draw(_px, new Rectangle(0, 0, VW, VH), Color.Black);
         _sb.Draw(tex, new Rectangle(0, 0, VW, VH), Color.White * a);
+        // 上下胶片边：过场和结局页用同一套黑边 + 细线
+        int bar = 26;
+        _sb.Draw(_px, new Rectangle(0, 0, VW, bar), Color.Black);
+        _sb.Draw(_px, new Rectangle(0, VH - bar, VW, bar), Color.Black);
+        _sb.Draw(_px, new Rectangle(0, bar, VW, 1), new Color(120, 110, 92, (int)(160 * a)));
+        _sb.Draw(_px, new Rectangle(0, VH - bar - 1, VW, 1), new Color(120, 110, 92, (int)(160 * a)));
+
+        var (cap, sub) = _cutKey switch
+        {
+            "cut_intro" => ("入 梦", "第一夜 · 灰角灯"),
+            "cut_light" => ("灯 芯", "有人不希望灯塔亮着"),
+            "cut_pier" => ("码 头", "天快亮了，汤姆还在等"),
+            _ => ("", "")
+        };
+        if (cap.Length > 0 && a > 0.35f)
+        {
+            PixelFont.Draw(_sb, cap, 22, VH - 21, new Color(226, 214, 190) * a);
+            int cw = PixelFont.Measure(cap);
+            PixelFont.Draw(_sb, sub, 22 + cw + 12, VH - 20, new Color(150, 156, 168) * a);
+        }
         if (_cutT > 0.7f && a > 0.5f)
-            PixelFont.Draw(_sb, "空格 跳过", VW - 84, VH - 26, new Color(150, 150, 150, (int)(150 * a)));
+            PixelFont.Draw(_sb, "空格 跳过", VW - 84, VH - 21, new Color(150, 150, 150, (int)(150 * a)));
     }
 }

@@ -92,6 +92,7 @@ partial class Game1
     void DrawOutcome()
     {
         _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(4, 5, 7, 248));
+        DrawPageEdges();
         bool tell = _choice == 0;
         var head = tell ? "告 诉" : "瞒 下";
         PixelFont.Draw(_sb, head, (VW - PixelFont.Measure(head)) / 2, 40,
@@ -133,6 +134,6 @@ partial class Game1
         string hook = tell ? "第二层：有人把灯重新点亮的那一夜。"
                            : "第二层：灯亮起来以后，他还在码头站着。";
         PixelFont.Draw(_sb, hook, (VW - PixelFont.Measure(hook)) / 2, 288, new Color(120, 130, 146));
-        PixelFont.Draw(_sb, "Enter 收下这一夜", VW - 140, 336, new Color(132, 124, 108));
+        PixelFont.Draw(_sb, "Enter 收下这一夜", VW - 140, 314, new Color(132, 124, 108));
     }
 }

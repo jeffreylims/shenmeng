@@ -13,6 +13,16 @@ public partial class Game1
            .Replace("空格", "A").Replace("WASD 走", "左下手 走").Replace("Esc", "B")
         : s;
 
+    /// <summary>结局/真相页统一的上下胶片边，和过场共用一套版式。</summary>
+    void DrawPageEdges()
+    {
+        const int bar = 22;
+        _sb.Draw(_px, new Rectangle(0, 0, VW, bar), Color.Black);
+        _sb.Draw(_px, new Rectangle(0, VH - bar, VW, bar), Color.Black);
+        _sb.Draw(_px, new Rectangle(0, bar, VW, 1), new Color(110, 100, 82, 170));
+        _sb.Draw(_px, new Rectangle(0, VH - bar - 1, VW, 1), new Color(110, 100, 82, 170));
+    }
+
     void DrawTouch()
     {
         if (!_touchMode) return;

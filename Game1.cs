@@ -1218,7 +1218,7 @@ public partial class Game1 : Game
         }
         string tail = ok ? "汤姆还在码头。他儿子在船上。" : "再翻一遍案卷";
         PixelFont.Draw(_sb, tail, (VW - PixelFont.Measure(tail)) / 2, 300, new Color(150, 138, 114));
-        PixelFont.Draw(_sb, ok ? "Enter 去码头" : "Enter 继续", VW - 110, 336, new Color(120, 112, 98));
+        PixelFont.Draw(_sb, ok ? "Enter 去码头" : "Enter 继续", VW - 110, 314, new Color(120, 112, 98));
     }
 
     Color GroundShadow(Vector2 world)
