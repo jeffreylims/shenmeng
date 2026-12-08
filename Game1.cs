@@ -1428,6 +1428,43 @@ public partial class Game1 : Game
         }
     }
 
+    /// <summary>礁群整群画一张：洪泛取出连成片的 k 格，按群外框选图，不再逐格拼方块。</summary>
+    void DrawReefs(int cx, int cy, int x0, int y0, int x1, int y1)
+    {
+        var seen = new HashSet<(int, int)>();
+        for (int y = y0; y < y1; y++)
+        {
+            for (int x = x0; x < x1; x++)
+            {
+                if (_map.At(x, y) != 'k' || seen.Contains((x, y))) continue;
+                var q = new Queue<(int, int)>();
+                q.Enqueue((x, y));
+                seen.Add((x, y));
+                int bx0 = x, bx1 = x, by0 = y, by1 = y;
+                while (q.Count > 0)
+                {
+                    var p = q.Dequeue();
+                    bx0 = Math.Min(bx0, p.Item1); bx1 = Math.Max(bx1, p.Item1);
+                    by0 = Math.Min(by0, p.Item2); by1 = Math.Max(by1, p.Item2);
+                    foreach (var d in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                    {
+                        var n = (p.Item1 + d.Item1, p.Item2 + d.Item2);
+                        if (_map.At(n.Item1, n.Item2) == 'k' && seen.Add(n)) q.Enqueue(n);
+                    }
+                }
+                int bw = bx1 - bx0 + 1, bh = by1 - by0 + 1;
+                string key = bw >= bh * 1.3f
+                    ? "reef_d"
+                    : new[] { "reef_a", "reef_b", "reef_c" }[Math.Abs(bx0 * 5 + by0 * 7) % 3];
+                var tex = Px.Get(Px.Tiles, key);
+                if (tex == null) continue;
+                int px = bx0 * T - cx + (bw * T - tex.Width) / 2;
+                int py = by0 * T - cy + bh * T - tex.Height + 8;
+                _sb.Draw(tex, new Rectangle(px, py, tex.Width, tex.Height), _tint);
+            }
+        }
+    }
+
     static readonly (int x, int y)[] Chimneys = { (37, 13), (49, 13), (61, 13) };
 
     void DrawWorld()
@@ -1461,6 +1498,8 @@ public partial class Game1 : Game
                 }
             }
         }
+
+        DrawReefs(cx, cy, x0, y0, x1, y1);
 
         if (_scene == "village")
         {

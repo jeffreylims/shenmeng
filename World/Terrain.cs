@@ -62,6 +62,13 @@ public static class Terrain
                 return "sand0";
             case '~': return "water0";
             case 'k':
+                {
+                    // 礁群底：跟着周围的滩面铺，别在沙滩上露出整块水
+                    if (m.At(x, y + 1) == 's' || m.At(x, y - 1) == 's'
+                        || m.At(x - 1, y) == 's' || m.At(x + 1, y) == 's') return "sand0";
+                    if (m.At(x, y + 1) == '~' || m.At(x - 1, y) == '~' || m.At(x + 1, y) == '~') return "water0";
+                    return "grass" + h;
+                }
             case 'r':
                 {
                     char up = m.At(x, y - 1);
