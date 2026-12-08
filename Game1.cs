@@ -670,19 +670,19 @@ public partial class Game1 : Game
                 if (tex == null) continue;
                 int d = (int)(r * 2);
                 _sb.Draw(tex, new Rectangle((int)(p.X - _cam.X - r), (int)(p.Y - _cam.Y - r), d, d),
-                    (warm ? new Color(255, 208, 148) : new Color(150, 182, 218)) * (0.38f + 0.28f * lf));
+                    (warm ? new Color(252, 210, 170) : new Color(150, 182, 218)) * (0.38f + 0.28f * lf));
             }
             _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(26, 21, 14));
             if (_map.IsRoom)
             {
-                SoftGlow(VW * 0.30f, VH * 0.42f, 150f, new Color(255, 198, 128, 78));
-                SoftGlow(VW * 0.74f, VH * 0.30f, 132f, new Color(255, 198, 128, 62));
+                SoftGlow(VW * 0.30f, VH * 0.42f, 150f, new Color(250, 206, 156, 78));
+                SoftGlow(VW * 0.74f, VH * 0.30f, 132f, new Color(250, 206, 156, 62));
             }
         }
         float lr = dim ? 104f : 58f;
         float la = dim ? 1f : 0.4f + (1f - lf) * 0.5f;
         SoftGlow(_heroPos.X - _cam.X, _heroPos.Y - _cam.Y - 12, lr,
-            new Color(255, 208, 150) * la);
+            new Color(252, 212, 168) * la);
         _sb.End();
 
         // 2) 梦薄时的压黑
