@@ -22,6 +22,8 @@ T = 64
 
 
 def C(h, a=255):
+    if isinstance(h, tuple):
+        return h
     h = h.lstrip("#")
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
 
@@ -55,31 +57,31 @@ SPECS = {
     "player": dict(coat="#2c3a52", coat2="#1d2738", coat3="#43536e",
                    shirt="#cfc9ba", trousers="#31343a", boot="#261f1a",
                    skin="#c99a70", hair="#5a3a28", hair2="#42281a",
-                   outer="wool", hat=None, beard=None),
+                   outer="wool", hat=None, beard=None, fw=1.0, jaw=0.42, brow=0.62, mouth=9),
     "holman": dict(coat="#2b3a2e", coat2="#1c271f", coat3="#42553f",
                    shirt="#b6ac93", trousers="#2a2723", boot="#1f1a15",
                    skin="#bf9270", hair="#1d1a18", hair2="#0f0d0c",
-                   outer="tail", hat="top", beard="mustache"),
+                   outer="tail", hat="top", beard="mustache", fw=0.95, jaw=0.40, brow=0.72, mouth=8),
     "cole": dict(coat="#6b5540", coat2="#4a3a2b", coat3="#8a7052",
                  shirt="#c2b79b", trousers="#4b4033", boot="#33281f",
                  skin="#c9a179", hair="#d8d2c2", hair2="#b3ac9c",
-                 outer="apron", hat=None, beard="full"),
+                 outer="apron", hat=None, beard="full", bald=True, fw=1.06, jaw=0.50, brow=0.5, mouth=10),
     "ned": dict(coat="#5a4f3c", coat2="#3e362a", coat3="#75684f",
                 shirt="#8a7f68", trousers="#3c352a", boot="#2b241c",
                 skin="#c09268", hair="#4a3b2a", hair2="#332818",
-                outer="vest", hat="cap", beard="stubble"),
+                outer="vest", hat="cap", beard="stubble", fw=1.0, jaw=0.34, brow=0.55, mouth=8),
     "betty": dict(coat="#5f5568", coat2="#413a4a", coat3="#7d7288",
                   shirt="#c8c2b0", trousers="#4a4450", boot="#2e2830",
                   skin="#d2a67e", hair="#6b4a2e", hair2="#4d3520",
-                  outer="apron", hat="bun", beard=None),
+                  outer="apron", hat="bun", beard=None, fw=0.92, jaw=0.38, brow=0.34, mouth=9),
     "kayla": dict(coat="#38414d", coat2="#252b34", coat3="#4f5b6a",
                   shirt="#b0a894", trousers="#33383f", boot="#241f1c",
                   skin="#cc9f76", hair="#1b1a1d", hair2="#0c0b0d",
-                  outer="shawl", hat="long", beard=None),
+                  outer="shawl", hat="long", beard=None, fw=0.9, jaw=0.38, brow=0.38, mouth=8),
     "tom": dict(coat="#5b4a35", coat2="#3f3222", coat3="#786449",
                 shirt="#a89c82", trousers="#3a3126", boot="#2a2219",
                 skin="#b98a5f", hair="#9a958a", hair2="#77726a",
-                outer="oil", hat="cap", beard="full"),
+                outer="oil", hat="cap", beard="full", fw=1.02, jaw=0.48, brow=0.5, mouth=10),
 }
 
 # 立绘：胸像尺寸
@@ -291,6 +293,15 @@ def sprite_frame(sp, dirn, frame):
         R(cx - 8, h0 + 10, cx - 4, h0 + 14, hair2)
         R(cx - 6, h0 + 1, cx - 5, h0 + 8, hair2)
         R(cx + 5, h0 + 1, cx + 6, h0 + 8, hair2)
+    elif sp.get("bald", False):
+        # 秃顶：只留两侧白发
+        R(cx - 7, h0 + 1, cx - 4, h0 + 7, hair2)
+        R(cx + 4, h0 + 1, cx + 7, h0 + 7, hair2)
+        P(cx - 5, h0 + 1, hair); P(cx + 5, h0 + 1, hair)
+        P(cx - 3, h0, light(skin, .3))
+        if back:
+            R(cx - 6, h0 + 3, cx - 4, h0 + 9, hair2)
+            R(cx + 4, h0 + 3, cx + 6, h0 + 9, hair2)
     else:
         R(cx - 6, h0 - 1, cx + 6, h0 + 2, hair)
         R(cx - 4, h0 - 1, cx + 1, h0, light(hair, .14))
@@ -358,305 +369,383 @@ def compose_sheet(sp):
 
 # ---------------------------------------------------------------- 立绘（128×160 → 512×640）
 def portrait(sp, tense=False):
-    """128×160 像素胸像：椭圆头型 + 五官分层 + 受光/背光 + 衣领细节。"""
+    """V25 立绘：端正比例 + 弧线发际 + 有瞳孔的眼睛 + 短鼻梁 + 有唇形的嘴。"""
     im = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
     coat, coat2, coat3 = sp["coat"], sp["coat2"], sp["coat3"]
     skin, hair, hair2 = sp["skin"], sp["hair"], sp["hair2"]
     shirt = sp["shirt"]
+    hat, outer, beard = sp["hat"], sp["outer"], sp["beard"]
+    bald = sp.get("bald", False)
+    fw = sp.get("fw", 1.0)
+    jaw = sp.get("jaw", 0.42)
+    brow = sp.get("brow", 0.6)
+    mouthw = int(sp.get("mouth", 9))
     cx = 64
 
-    bg0, bg1 = ("#24211d", "#35312a") if not tense else ("#1e2026", "#2a2d34")
+    # ---------------- 背景 ----------------
+    bg0, bg1 = ("#211e1a", "#332f29") if not tense else ("#1b1d23", "#272a31")
     for y in range(PH):
         for x in range(PW):
-            d = ((x - cx) / (PW / 2)) ** 2 + ((y - 52) / (PH / 2)) ** 2
-            put(im, x, y, mix(bg0, bg1, max(0.0, 1 - d * 0.85)))
+            u = ((x - cx) / 80.0) ** 2 + ((y - 56) / 108.0) ** 2
+            put(im, x, y, mix(bg1, bg0, min(1.0, u * 0.95)))
 
-    # ---- 肩与胸：斜坡肩线 ----
+    # 头/身关键坐标
+    HT, HC = 18, 90                  # 头顶、下巴
+    RX, RY = 23.2, 36.0              # 颅骨半宽/半高
+    CY = HT + RY                     # 颅骨中心 y = 54
+    EYE, NOSE, MOUTH = 56, 68, 78
+
+    def head_hw(y):
+        if y < HT or y >= HC:
+            return 0.0
+        u = (y - CY) / RY
+        hw = RX * fw * math.sqrt(max(0.0, 1 - u * u))
+        if y > 62:                    # 下颌收窄
+            hw *= 1 - jaw * ((y - 62) / 28.0) ** 1.45
+        return hw
+
+    # ---------------- 肩与胸 ----------------
     for y in range(104, PH):
         t = (y - 104) / (PH - 104)
-        hw = int(34 + 34 * min(1, t * 2.2))
+        hw = int(24 + 44 * min(1.0, t * 1.7))
+        base = shirt if outer == "apron" else coat
         for x in range(cx - hw, cx + hw):
             k = (x - (cx - hw)) / max(1, 2 * hw - 1)
-            base = shirt if sp["outer"] == "apron" else coat
-            c = coat3 if sp["outer"] != "apron" and k < 0.16 else coat2 if k > 0.86 else base
-            if sp["outer"] == "apron":
-                c = light(shirt, .12) if k < 0.2 else dark(shirt, .22) if k > 0.82 else shirt
+            c = light(base, .17) if k < 0.15 else dark(base, .3) if k > 0.84 else base
             put(im, x, y, c)
-    # 衣褶
-    for i in range(4):
-        y = 116 + i * 9
-        for x in range(cx - 24 + i * 4, cx + 22 - i * 3):
-            if (x + y) % 7 < 2:
-                put(im, x, y, dark(coat, .18) if sp["outer"] != "apron" else dark(shirt, .16))
+        put(im, cx - hw + 1, y, light(base, .26))
+        put(im, cx + hw - 2, y, dark(base, .42))
 
-    # ---- 外层服装细节 ----
-    if sp["outer"] == "tail":
-        for y in range(104, 150):
-            for x in range(cx - 30, cx - 12):
-                put(im, x, y, coat3)
-            for x in range(cx + 12, cx + 30):
-                put(im, x, y, coat2)
+    # ---------------- 脖子 ----------------
+    for y in range(84, 112):
+        t = (y - 84) / 28.0
+        hw = int(12 + 5 * t)
+        for x in range(cx - hw, cx + hw):
+            k = (x - (cx - hw)) / max(1, 2 * hw - 1)
+            c = light(skin, .12) if k < 0.25 else dark(skin, .4) if k > 0.72 else skin
+            put(im, x, y, c)
+    for x in range(cx - 14, cx + 14):                 # 下颌投影
+        put(im, x, 86, dark(skin, .5))
+        put(im, x, 87, dark(skin, .38))
+        put(im, x, 88, dark(skin, .26))
+
+    # ---------------- 脸 ----------------
+    for y in range(HT, HC):
+        hw = head_hw(y)
+        if hw < 0.5:
+            continue
+        hw = int(round(hw))
+        for x in range(cx - hw, cx + hw):
+            k = (x - (cx - hw)) / max(1, 2 * hw - 1)
+            if k < 0.17:
+                c = light(skin, .13)
+            elif k > 0.85:
+                c = dark(skin, .24)
+            elif k > 0.62:
+                c = mix(skin, "#8a5a3a", .1)
+            else:
+                c = skin
+            put(im, x, y, c)
+    # 颧骨受光 / 脸颊阴影 / 下巴亮
+    for y in range(64, 76):
+        hw = int(head_hw(y))
+        for x in range(cx - hw + 2, cx - hw + 8):
+            if (x * 3 + y) % 5 < 2:
+                put(im, x, y, light(skin, .17))
+    for y in range(76, 88):
+        hw = int(head_hw(y))
+        for x in range(cx + hw - 4, cx + hw):
+            put(im, x, y, dark(skin, .2))
+    for x in range(cx - 4, cx + 5):
+        put(im, x, 87, light(skin, .2))
+
+    # 耳
+    for ex, s in ((cx - 24, -1), (cx + 22, 1)):
+        for y in range(56, 70):
+            put(im, ex, y, dark(skin, .16))
+            put(im, ex + s, y, skin)
+        put(im, ex + s, 60, dark(skin, .42))
+        put(im, ex + s, 65, dark(skin, .34))
+
+    # ---------------- 眼 ----------------
+    for sd in (-1, 1):
+        ex = cx + sd * int(12 * fw)
+        x0, x1 = ex - 6, ex + 6
+        for x in range(x0 - 1, x1 + 1):
+            put(im, x, EYE - 2, dark(skin, .26))
+        for y in range(EYE, EYE + 5):
+            for x in range(x0, x1):
+                put(im, x, y, "#efe6d4")
+        for x in range(x0, x1):
+            put(im, x, EYE, dark(skin, .6))
+        put(im, x0 - 1, EYE, dark(skin, .35)); put(im, x1, EYE, dark(skin, .3))
+        for y in range(EYE + 1, EYE + 5):
+            for x in range(ex - 3, ex + 3):
+                put(im, x, y, "#4a3623" if y < EYE + 4 else "#3b2c1b")
+        for y in range(EYE + 2, EYE + 5):
+            for x in range(ex - 1, ex + 1):
+                put(im, x, y, "#151110")
+        put(im, ex - 2, EYE + 1, "#fffaf0")
+        put(im, ex + 2, EYE + 2, "#8a6c46")
+        for x in range(x0, x1):
+            put(im, x, EYE + 5, dark(skin, .32))
+        if tense:
+            for x in range(x0, x1):
+                put(im, x, EYE + 6, mix(skin, "#2b3141", .3))
+        for i in range(13):
+            xx = ex - 6 + i
+            arch = int(2.4 * math.sin((i / 12.0) * math.pi))
+            yy = EYE - 7 - arch
+            put(im, xx, yy, mix(dark(skin, .2), hair, .72 * brow + .18))
+            put(im, xx, yy + 1, mix(dark(skin, .2), hair, .5 * brow + .15))
+            if i > 8 or brow > 0.6:
+                put(im, xx, yy + 2, mix(dark(skin, .2), hair, .3 * brow))
+
+    # ---------------- 鼻 ----------------
+    for y in range(EYE + 5, NOSE + 3):                 # 鼻梁侧影（短，不拉一条长线）
+        put(im, cx + 2, y, dark(skin, .16))
+    put(im, cx - 1, NOSE + 1, light(skin, .24))
+    for x in range(cx - 3, cx + 4):
+        put(im, x, NOSE + 4, dark(skin, .22))
+    put(im, cx - 4, NOSE + 5, dark(skin, .4))
+    put(im, cx + 4, NOSE + 5, dark(skin, .34))
+    put(im, cx - 1, NOSE + 5, light(skin, .22))
+
+    # ---------------- 嘴 ----------------
+    for x in range(cx - mouthw, cx + mouthw + 1):
+        put(im, x, MOUTH, dark(skin, .46))
+    for x in range(cx - mouthw, cx + mouthw + 1):
+        put(im, x, MOUTH + 1, mix(skin, "#9d5848", .5))
+    for x in range(cx - mouthw + 1, cx + mouthw):
+        put(im, x, MOUTH + 2, mix(mix(skin, "#b06a56", .3), "#fff6dd", .16))
+    put(im, cx - mouthw - 1, MOUTH, dark(skin, .5)); put(im, cx + mouthw + 1, MOUTH, dark(skin, .46))
+    put(im, cx - mouthw, MOUTH + 1, dark(skin, .55)); put(im, cx + mouthw, MOUTH + 1, dark(skin, .5))
+    put(im, cx - mouthw, MOUTH + 2, dark(skin, .4)); put(im, cx + mouthw, MOUTH + 2, dark(skin, .36))
+    for x in range(cx - 4, cx + 5):
+        put(im, x, MOUTH + 4, dark(skin, .18))
+
+    # ---------------- 头发 ----------------
+    hairline = 34
+    if hat in (None, "bun", "long") and not bald:
+        FR = [(-28, 38), (-20, 40), (-12, 42), (-8, 43), (-2, 42),
+              (4, 39), (10, 37), (16, 36), (22, 36), (28, 35)]
+        def fringe(xx):
+            u = xx - cx
+            for i in range(len(FR) - 1):
+                xa, ya = FR[i]; xb, yb = FR[i + 1]
+                if xa <= u <= xb:
+                    t = (u - xa) / (xb - xa)
+                    return int(round(ya + (yb - ya) * t))
+            return FR[0][1] if u < FR[0][0] else FR[-1][1]
+        for y in range(12, 64):
+            ehw = int(27 * fw * math.sqrt(max(0.0, 1 - ((y - 56) / 43.0) ** 2)))
+            if ehw <= 0:
+                continue
+            for x in range(cx - ehw, cx + ehw):
+                if y >= fringe(x):
+                    continue
+                k = (x - (cx - ehw)) / max(1, 2 * ehw - 1)
+                c = light(hair, .13) if (k < 0.16 and y > 30) else dark(hair, .38) if k > 0.86 else hair
+                put(im, x, y, c)
+        for y in range(22, 32):
+            for x in range(cx - 14, cx - 3):
+                if (x + y) % 7 == 0:
+                    put(im, x, y, light(hair, .1))
+        for xx in (cx - 5, cx + 7):
+            for y in range(14, fringe(xx) - 4):
+                put(im, xx, y, hair2)
+        for s2 in (-1, 1):
+            for i in range(12):
+                y = 38 + i
+                x = int(cx + s2 * (head_hw(min(y, 89)) + 1))
+                put(im, x, y, hair2)
+                put(im, x + s2, y, dark(hair, .22))
+
+    if bald:
+        for y in range(HT + 2, 40):
+            ehw = int(head_hw(min(y, HC - 1)))
+            for x in range(cx - ehw + 2, cx + ehw - 2):
+                if (x + y) % 9 == 0:
+                    put(im, x, y, light(skin, .26))
+        for s3 in (-1, 1):
+            for i in range(14):
+                y = 30 + i
+                x = int(cx + s3 * (head_hw(min(y, HC - 1)) - 1))
+                put(im, x, y, hair if i % 3 else hair2)
+                put(im, int(cx + s3 * (head_hw(min(y, HC - 1)) - 2)), y, hair2)
+
+    if hat == "top":
+        for y in range(0, 12):
+            for x in range(cx - 15, cx + 15):
+                k = (x - (cx - 15)) / 29
+                put(im, x, y, "#3b352f" if k < 0.22 else "#191514" if k > 0.72 else "#25201d")
+        for x in range(cx - 15, cx + 15):
+            put(im, x, 10, "#4d4539"); put(im, x, 11, "#100e0d")
+        for y in range(12, 18):
+            for x in range(cx - 30, cx + 30):
+                put(im, x, y, "#2e2924" if y == 12 else "#151211")
+        for y in range(18, 48):                                # 帽下鬓发
+            put(im, cx - 21, y, hair2); put(im, cx - 20, y, hair)
+            put(im, cx + 20, y, hair2); put(im, cx + 21, y, hair2)
+    elif hat == "cap":
+        for y in range(14, 30):
+            u = (y - 14) / 16
+            hw = int(17 + 6 * math.sin(u * math.pi))
+            for x in range(cx - hw, cx + hw):
+                k = (x - (cx - hw)) / max(1, 2 * hw - 1)
+                put(im, x, y, light(coat3, .12) if k < 0.2 else dark(coat2, .22) if k > 0.8 else coat)
+        for x in range(cx - 26, cx + 10):
+            put(im, x, 30, dark(coat2, .55)); put(im, x, 31, dark(coat2, .3))
+        for y in range(32, 42):
+            put(im, cx - 21, y, hair2); put(im, cx + 20, y, hair2)
+    elif hat == "bun":
+        for y in range(34, 124):                               # 压肩发（有厚度，收在下巴两侧）
+            w = 3 + int(3.0 * math.sin((y - 34) / 90 * math.pi))
+            for x in range(cx - 22 - w, cx - 19):
+                put(im, x, y, hair2)
+                if (x + y) % 5 == 0:
+                    put(im, x, y, dark(hair, .18))
+            for x in range(cx + 19, cx + 22 + w):
+                put(im, x, y, hair2)
+        for by in range(32, 54):                               # 圆髻（左侧探出半个，压到耳上方）
+            for bx in range(cx - 33, cx - 14):
+                u = ((bx - (cx - 24)) / 8.5) ** 2 + ((by - 42) / 10.0) ** 2
+                if u <= 1:
+                    c = hair if u < 0.6 else dark(hair, .3)
+                    if (bx + by) % 6 == 0:
+                        c = dark(hair, .42)
+                    put(im, bx, by, c)
+        put(im, cx - 25, 27, light(hair, .3)); put(im, cx - 26, 28, light(hair, .22))
+        put(im, cx - 20, 41, dark(hair, .4)); put(im, cx - 19, 42, dark(hair, .3))
+    elif hat == "long":
+        for y in range(24, 132):                               # 两束长发：有厚度、发梢收窄
+            t = (y - 24) / 108
+            w = int(4 + 4 * math.sin(min(1.0, t * 1.2) * math.pi) - 3 * max(0, t - 0.75) / 0.25)
+            for x in range(cx - 20 - w, cx - 16):
+                c = hair if (x + y) % 5 else hair2
+                if x < cx - 21 - w + 2:
+                    c = dark(hair, .3)
+                put(im, x, y, c)
+            for x in range(cx + 16, cx + 20 + w):
+                put(im, x, y, hair2 if (x + y) % 4 else dark(hair2, .2))
+        for y in range(26, 60):                                # 额角接发，藏住发际断口
+            for x in range(cx - 22, cx - 18):
+                put(im, x, y, hair2)
+            for x in range(cx + 18, cx + 22):
+                put(im, x, y, hair2)
+
+    # ---------------- 胡子 ----------------
+    if beard:
+        if beard == "full":
+            for y in range(70, 114):
+                if y < HC:
+                    hw = int(head_hw(y)) + 5
+                else:
+                    hw = max(5, 13 - int((y - HC) * 0.55))
+                if hw <= 0:
+                    continue
+                for x in range(cx - hw, cx + hw):
+                    if y < 82 and abs(x - cx) < 8:
+                        continue
+                    k = (x - (cx - hw)) / max(1, 2 * hw - 1)
+                    c = light(hair, .14) if k < 0.2 else dark(hair, .32) if k > 0.82 else hair
+                    if (x * 5 + y * 3) % 9 == 0:
+                        c = dark(hair, .4)
+                    if abs(x - cx) > hw - 2:                   # 外缘一圈深色，胡子从皮肤里分出来
+                        c = dark(hair, .46)
+                    put(im, x, y, c)
+            for x in range(cx - 11, cx + 12):
+                put(im, x, 74, hair); put(im, x, 75, dark(hair, .26))
+                put(im, x, 76, dark(hair, .1))
+            for x in (cx - 7, cx, cx + 7):
+                for y in range(82, 100):
+                    if (x + y) % 3 == 0:
+                        put(im, x, y, dark(hair, .5))
+        elif beard == "mustache":
+            for x in range(cx - 10, cx + 11):
+                yy = 74 if abs(x - cx) > 3 else 76
+                put(im, x, yy, hair); put(im, x, yy + 1, dark(hair, .3))
+            for x in range(cx - 7, cx + 8):
+                put(im, x, 100, hair2); put(im, x, 101, dark(hair2, .2))
+        elif beard == "stubble":
+            for y in range(78, 98):
+                for x in range(cx - 18, cx + 19):
+                    if (x * 7 + y * 5) % 11 < 2:
+                        put(im, x, y, dark(skin, .48))
+
+    if beard == "full":                                    # 胡子里的嘴要露出来，不然像没嘴
+        for x in range(cx - mouthw + 1, cx + mouthw):
+            put(im, x, MOUTH, dark(skin, .55))
+            put(im, x, MOUTH + 1, mix(skin, "#9a5446", .55))
+        put(im, cx - mouthw, MOUTH, dark(skin, .6))
+        put(im, cx + mouthw, MOUTH, dark(skin, .55))
+
+    # ---------------- 衣领 / 外层 ----------------
+    if outer == "tail":
+        for i in range(18):
+            for x in range(cx - 23 + i, cx - 7 + i):
+                put(im, x, 108 + i, coat3)
+            for x in range(cx + 6 - i, cx + 22 - i):
+                put(im, x, 108 + i, coat2)
+        for y in range(108, 150):
+            put(im, cx - 7, y, dark(coat3, .42)); put(im, cx + 6, y, dark(coat2, .48))
+    elif outer == "apron":
+        for y in range(112, PH):
+            for x in range(cx - 24, cx + 25):
+                k = (x - (cx - 24)) / 48
+                put(im, x, y, "#e4dbbf" if k < 0.16 else "#b2a88e" if k > 0.84 else "#d0c6aa")
+        for y in range(124, PH, 14):
+            for x in range(cx - 20, cx + 20):
+                put(im, x, y, "#aca285")
+        for y in range(104, 120):                              # 围裙肩带
+            put(im, cx - 18 + (y - 104) // 3, y, "#d0c6aa")
+            put(im, cx + 17 - (y - 104) // 3, y, "#b2a88e")
+    elif outer == "shawl":
         for y in range(104, 152):
-            for x in range(cx - 8, cx + 8):
-                put(im, x, y, shirt)
-        for y in range(104, 150):
-            put(im, cx - 8, y, dark(coat3, .4)); put(im, cx + 7, y, dark(coat2, .4))
-    elif sp["outer"] == "apron":
-        for y in range(116, PH):
+            hw = int(19 + (y - 104) * 1.5)
+            for x in range(cx - hw, cx + hw):
+                k = (x - (cx - hw)) / max(1, 2 * hw - 1)
+                put(im, x, y, coat3 if k < 0.2 else coat2 if k > 0.8 else coat)
+        for x in range(cx - 13, cx + 13):
+            for y in range(102, 110):
+                put(im, x, y, dark(shirt, .18))
+        for y in range(112, PH, 6):
+            put(im, cx - 30 + (y % 12), y, light(coat, .12))    # 披肩褶
+    elif outer == "vest":
+        for y in range(110, PH):
             for x in range(cx - 26, cx + 26):
                 k = (x - (cx - 26)) / 51
-                put(im, x, y, "#ded5b8" if k < 0.18 else "#a49a80" if k > 0.86 else "#c6bca0")
-        for y in range(124, PH, 12):
-            for x in range(cx - 22, cx + 22):
-                put(im, x, y, "#b3a98d")
-        # 围裙带在肩上
-        for y in range(104, 124):
-            put(im, cx - 20 + (y - 104), y, "#c6bca0")
-            put(im, cx + 19 - (y - 104), y, "#a49a80")
-    elif sp["outer"] == "shawl":
-        for i in range(6):
-            for y in range(102 + i * 6, 110 + i * 6):
-                for x in range(cx - 34 + i * 2, cx + 34 - i * 2):
-                    k = (x - (cx - 34 + i * 2)) / max(1, 68 - i * 4)
-                    put(im, x, y, coat3 if k < 0.25 else coat2 if k > 0.78 else coat)
-        for x in range(cx - 20, cx + 20):     # 披肩领口
-            for y in range(104, 112):
-                put(im, x, y, dark(coat, .3))
-    elif sp["outer"] == "vest":
-        for y in range(106, PH):
-            for x in range(cx - 28, cx + 28):
-                k = (x - (cx - 28)) / 55
-                put(im, x, y, coat3 if k < 0.16 else coat2 if k > 0.84 else coat)
-        for y in range(106, PH):
-            for x in range(cx - 6, cx + 6):
-                put(im, x, y, shirt)
-        for y in range(106, 150):
-            put(im, cx - 6, y, dark(coat, .4)); put(im, cx + 5, y, dark(coat, .35))
+                put(im, x, y, coat3 if k < 0.14 else coat2 if k > 0.86 else coat)
+        for y in range(110, PH):
+            for x in range(cx - 7, cx + 7):
+                put(im, x, y, shirt if (x + y) % 9 else dark(shirt, .16))
+        for y in range(110, 150):
+            put(im, cx - 7, y, dark(coat, .4)); put(im, cx + 6, y, dark(coat, .34))
+        for y in range(116, 144, 8):
+            put(im, cx - 2, y, "#d8c38a"); put(im, cx - 1, y, "#b99a5c")
     else:
-        for y in range(104, PH):
-            for x in range(cx - 4, cx + 4):
-                put(im, x, y, coat2)
-        # 翻领
-        for i in range(20):
-            for x in range(cx - 20 + i, cx - 6 + i):
-                put(im, x, 104 + i, coat3)
-            for x in range(cx + 5 - i, cx + 19 - i):
-                put(im, x, 104 + i, coat2)
+        for i in range(18):
+            for x in range(cx - 22 + i, cx - 6 + i):
+                put(im, x, 108 + i, coat3)
+            for x in range(cx + 5 - i, cx + 21 - i):
+                put(im, x, 108 + i, coat2)
+        for y in range(108, 154):
+            put(im, cx - 6, y, dark(coat3, .38)); put(im, cx + 5, y, dark(coat2, .42))
+        for y in range(114, 150, 9):
+            put(im, cx, y, "#c9a963")
+        for i in range(10):
+            for x in range(cx - 5 + i // 2, cx + 5 - i // 2):
+                put(im, x, 104 + i, shirt)
+        for y in range(104, 112):
+            put(im, cx - 8, y, dark(coat3, .3)); put(im, cx + 7, y, dark(coat2, .34))
 
-    # ---- 脖子 ----
-    for y in range(88, 110):
-        hw = 11 if y < 100 else 13
-        for x in range(cx - hw, cx + hw):
-            k = (x - (cx - hw)) / max(1, 2 * hw - 1)
-            put(im, x, y, light(skin, .14) if k < 0.2 else dark(skin, .3) if k > 0.8 else skin)
-    for x in range(cx - 9, cx + 9):           # 下颌投影
-        put(im, x, 88, dark(skin, .3))
-        put(im, x, 89, dark(skin, .22))
-
-    # ---- 头型：椭圆 + 收下颌 ----
-    hy0, hy1 = 22, 92
-    for y in range(hy0, hy1):
-        t = (y - hy0) / (hy1 - hy0)
-        hw = 20 - 4 * max(0, (t - 0.55) / 0.45) ** 1.6 - (3 if t < 0.1 else 0)
-        for x in range(int(cx - hw), int(cx + hw)):
-            k = (x - (cx - hw)) / max(1, 2 * hw - 1)
-            c = light(skin, .14) if k < 0.2 else dark(skin, .26) if k > 0.84 else skin
-            put(im, x, y, c)
-    # 耳朵
-    for ex in (cx - 22, cx + 20):
-        for y in range(54, 70):
-            put(im, ex, y, dark(skin, .2))
-            put(im, ex + 1, y, skin)
-    # 颧骨与下颌受光
-    for x in range(cx - 16, cx - 8):
-        for y in range(66, 74):
-            if (x + y) % 3 == 0:
-                put(im, x, y, light(skin, .16))
-    for x in range(cx - 4, cx + 6):
-        put(im, x, 90, dark(skin, .3))
-
-    # ---- 五官 ----
-    eye_y = 56
-    for sign in (-1, 1):
-        ex = cx + sign * 10
-        for x in range(ex - 6, ex + 6):                 # 眼窝阴影
-            put(im, x, eye_y - 2, dark(skin, .18))
-        for y in range(eye_y, eye_y + 5):
-            for x in range(ex - 6, ex + 6):
-                put(im, x, y, "#efe8d8")
-        for y in range(eye_y, eye_y + 2):               # 上眼睑
-            for x in range(ex - 6, ex + 6):
-                put(im, x, y, dark(skin, .38))
-        for y in range(eye_y + 1, eye_y + 5):           # 虹膜
-            for x in range(ex - 2 + (1 if sign < 0 else -1), ex + 3):
-                if 0 <= x < PW:
-                    put(im, x, y, "#5a4326")
-        for y in range(eye_y + 1, eye_y + 4):
-            for x in range(ex - 1, ex + 2):
-                put(im, x, y, "#171310")
-        put(im, ex - 2, eye_y + 1, "#fffaf0")           # 高光
-        for x in range(ex - 6, ex + 6):                 # 下眼睑影
-            put(im, x, eye_y + 5, dark(skin, .26))
-        # 眉
-        bx = ex - 8
-        for i in range(14):
-            yy = eye_y - 6 - int(1.6 * math.sin(i / 13 * math.pi))
-            put(im, bx + i, yy, dark(hair, .1) if not tense else dark(hair, .55))
-            put(im, bx + i, yy + 1, dark(hair, .35) if not tense else dark(hair, .7))
-    # 鼻
-    for y in range(62, 76):
-        put(im, cx + 2, y, dark(skin, .26))
-    for y in range(66, 74):
-        put(im, cx - 1, y, light(skin, .22))
-    for x in range(cx - 4, cx + 5):
-        put(im, x, 78, dark(skin, .22))
-    put(im, cx - 3, 79, dark(skin, .45))
-    put(im, cx + 3, 79, dark(skin, .4))
-    put(im, cx - 2, 76, light(skin, .3))
-    # 嘴
-    for x in range(cx - 7, cx + 7):
-        put(im, x, 82, dark(skin, .5))
-    for x in range(cx - 5, cx + 5):
-        put(im, x, 83, "#9a5a4c")
-    for x in range(cx - 3, cx + 3):
-        put(im, x, 84, dark(skin, .35))
-    # 颊
-    for i in range(4):
-        put(im, cx - 16 + i, 72 + i % 2, mix(skin, "#b4593f", .28))
-        put(im, cx + 14 - i, 72 + i % 2, mix(skin, "#b4593f", .24))
-
-    # ---- 头发 / 帽子 / 胡子 ----
-    hat = sp["hat"]
-    if hat == "top":
-        for y in range(0, 14):                            # 筒
-            for x in range(cx - 16, cx + 16):
-                put(im, x, y, "#211d1b" if x < cx + 8 else "#181513")
-        for x in range(cx - 16, cx - 8):
-            for y in range(0, 14):
-                put(im, x, y, "#38322d")
-        for y in range(14, 20):                           # 檐
-            for x in range(cx - 30, cx + 30):
-                put(im, x, y, "#171413" if y > 15 else "#2e2925")
-        for x in range(cx - 18, cx + 18):                 # 帽下鬓发
-            for y in range(20, 30):
-                put(im, x, y, hair)
-        for x in range(cx - 20, cx - 14):
-            for y in range(26, 46):
-                put(im, x, y, hair2)
-        for x in range(cx + 14, cx + 20):
-            for y in range(26, 46):
-                put(im, x, y, hair2)
-    elif hat == "cap":
-        for y in range(14, 28):
-            hw = 22 - abs(y - 20) // 3
-            for x in range(cx - hw, cx + hw):
-                k = (x - (cx - hw)) / max(1, 2 * hw - 1)
-                put(im, x, y, coat3 if k < 0.25 else coat2 if k > 0.75 else coat)
-        for x in range(cx - 24, cx + 16):
-            for y in range(26, 30):
-                put(im, x, y, dark(coat2, .3))
-        for x in range(cx - 20, cx + 20):
-            for y in range(28, 36):
-                put(im, x, y, hair)
-    elif hat == "bun":
-        for x in range(cx - 22, cx + 22):                 # 刘海
-            for y in range(18, 34):
-                hit = (y - 18) < 14 - abs(x - cx) // 3
-                if hit:
-                    put(im, x, y, hair if x < cx + 10 else hair2)
-        for y in range(30, 78):                            # 两侧鬓发
-            for x in range(cx - 24, cx - 16):
-                put(im, x, y, hair2 if y > 46 else hair)
-            for x in range(cx + 16, cx + 24):
-                put(im, x, y, hair2)
-        for y in range(14, 42):                            # 低髻（露在头外）
-            for x in range(cx - 34, cx - 20):
-                if (x - (cx - 27)) ** 2 / 1.0 + (y - 27) ** 2 < 66:
-                    put(im, x, y, hair if x > cx - 27 else hair2)
-        for i in range(5):                                  # 髻上发丝
-            put(im, cx - 30 + i, 22 + (i % 2), light(hair, .12))
-    elif hat == "long":
-        for x in range(cx - 24, cx + 24):
-            for y in range(16, 36):
-                if (y - 16) < 18 - abs(x - cx) // 3:
-                    put(im, x, y, hair if x < cx + 8 else hair2)
-        for y in range(26, 118):                           # 垂发到肩（贴住刘海）
-            for x in range(cx - 28, cx - 17):
-                put(im, x, y, hair if x < cx - 22 else hair2)
-            for x in range(cx + 17, cx + 28):
-                put(im, x, y, hair2)
-        for y in range(96, 118):
-            for x in range(cx - 30, cx - 16):
-                put(im, x, y, hair2)
-        for x in range(cx - 14, cx - 6):                   # 发丝高光（竖向两道）
-            for y in range(22, 34):
-                if x % 4 == 0:
-                    put(im, x, y, light(hair, .12))
-        for x in range(cx + 4, cx + 12):
-            for y in range(22, 30):
-                if x % 4 == 2:
-                    put(im, x, y, light(hair, .08))
-    else:
-        for x in range(cx - 22, cx + 22):                  # 短发
-            for y in range(18, 32):
-                if (y - 18) < 14 - abs(x - cx) // 4:
-                    put(im, x, y, hair if x < cx + 6 else hair2)
-        for x in range(cx - 22, cx - 16):
-            for y in range(30, 48):
-                put(im, x, y, hair2)
-        for x in range(cx + 16, cx + 22):
-            for y in range(30, 48):
-                put(im, x, y, hair2)
-        if sp["beard"]:
-            pass
-
-    if sp["beard"] == "full":
-        for y in range(74, 100):                           # 白须盖住下颌
-            hw = 18 - max(0, (y - 74)) // 5
-            for x in range(cx - hw, cx + hw):
-                k = (x - (cx - hw)) / max(1, 2 * hw - 1)
-                put(im, x, y, light(sp["hair"], .14) if k < 0.2 else dark(sp["hair"], .16) if k > 0.8 else sp["hair"])
-        for x in range(cx - 7, cx - 1):                     # 髭（断开）
-            for y in range(78, 81):
-                put(im, x, y, sp["hair"])
-        for x in range(cx + 1, cx + 7):
-            for y in range(78, 81):
-                put(im, x, y, sp["hair"])
-        for x in range(cx - 5, cx + 5):                     # 露出的嘴
-            put(im, x, 83, "#7d4038")
-            put(im, x, 84, dark(skin, .42))
-        for x in range(cx - 12, cx + 12):                   # 须下暗影
-            put(im, x, 92, dark(sp["hair"], .35))
-    elif sp["beard"] == "mustache":
-        for x in range(cx - 9, cx - 1):
-            for y in range(77, 80):
-                put(im, x, y, sp["hair"])
-        for x in range(cx + 1, cx + 9):
-            for y in range(77, 80):
-                put(im, x, y, sp["hair"])
-        for x in range(cx - 9, cx - 4):
-            put(im, x, 77, light(sp["hair"], .2))
-        for x in range(cx - 8, cx - 1):
-            put(im, x, 80, dark(sp["hair"], .3))
-        for x in range(cx + 1, cx + 8):
-            put(im, x, 80, dark(sp["hair"], .3))
-    elif sp["beard"] == "stubble":
-        for i in range(22):
-            x = cx - 14 + (i * 7) % 28
-            y = 76 + (i * 5) % 16
-            put(im, x, y, dark(skin, .5))
-
-    # ---- tense：整体压冷 + 眼下阴影 + 重眉 ----
+    # 紧张：整体压冷一档
     if tense:
-        px = im.load()
-        for y in range(PH):
-            for x in range(PW):
-                r_, g_, b_, a_ = px[x, y]
-                px[x, y] = (int(r_ * .85), int(g_ * .92), int(b_ * 1.06), a_)
-        for sign in (-1, 1):
-            ex = cx + sign * 10
-            for x in range(ex - 6, ex + 6):
-                put(im, x, eye_y + 6, dark(skin, .5))
+        for y in range(HT - 2, 118):
+            for x in range(cx - 30, cx + 31):
+                p = im.getpixel((x, y))
+                if p[3] > 0 and (x + y) % 3 == 0:
+                    put(im, x, y, (max(0, p[0] - 9), max(0, p[1] - 5), min(255, p[2] + 9), p[3]))
     return im
 
 
