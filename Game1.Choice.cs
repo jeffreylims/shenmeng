@@ -31,27 +31,39 @@ partial class Game1
 
     void DrawChoice()
     {
-        _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(6, 7, 9, 242));
+        _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(8, 10, 14, 250));
 
         // 天光：海面一条冷灰，越往下越暗
         for (int i = 0; i < 64; i++)
         {
-            int a = (int)(26 * (1f - i / 64f));
+            int a = (int)(44 * (1f - i / 64f));
             _sb.Draw(_px, new Rectangle(0, 196 + i, VW, 1), new Color(120, 142, 168, a));
         }
-        _sb.Draw(_px, new Rectangle(0, 262, VW, 1), new Color(150, 166, 188, 34));
+        _sb.Draw(_px, new Rectangle(0, 262, VW, 1), new Color(160, 176, 198, 64));
 
         // 汤姆：蹲着的剪影，一盏提灯压在他脚边
         int tx = 438, ty = 250;
-        var sil = new Color(52, 55, 62);
-        var sil2 = new Color(40, 43, 49);
-        _sb.Draw(_px, new Rectangle(tx - 7, ty - 10, 15, 12), sil);
-        _sb.Draw(_px, new Rectangle(tx - 12, ty + 2, 25, 11), sil);
-        _sb.Draw(_px, new Rectangle(tx - 6, ty + 13, 12, 11), sil2);
-        _sb.Draw(_px, new Rectangle(tx - 16, ty + 24, 32, 3), new Color(0, 0, 0, 90));
+        var sil = new Color(74, 78, 86);
+        var sil2 = new Color(58, 62, 70);
+        // 蹲着的人：头 / 肩 / 背 / 左臂伸向提灯 / 两条蜷着的腿
+        _sb.Draw(_px, new Rectangle(tx - 5, ty - 13, 10, 9), sil);          // 头
+        _sb.Draw(_px, new Rectangle(tx - 6, ty - 4, 3, 3), sil);            // 颈
+        _sb.Draw(_px, new Rectangle(tx - 9, ty - 2, 17, 6), sil);           // 肩
+        _sb.Draw(_px, new Rectangle(tx - 10, ty + 3, 15, 10), sil);         // 背
+        _sb.Draw(_px, new Rectangle(tx - 8, ty + 6, 4, 3), sil2);           // 背上衣褶
+        _sb.Draw(_px, new Rectangle(tx - 16, ty + 4, 8, 4), sil);           // 左臂
+        _sb.Draw(_px, new Rectangle(tx - 18, ty + 6, 4, 4), sil2);          // 手
+        _sb.Draw(_px, new Rectangle(tx - 4, ty + 12, 9, 5), sil);           // 大腿
+        _sb.Draw(_px, new Rectangle(tx - 6, ty + 16, 6, 8), sil2);          // 小腿
+        _sb.Draw(_px, new Rectangle(tx + 3, ty + 14, 5, 10), sil2);         // 另一条腿
+        _sb.Draw(_px, new Rectangle(tx - 8, ty + 24, 16, 2), new Color(0, 0, 0, 80));  // 脚下影
         // 轮廓光：海面反上来的一点冷白
-        _sb.Draw(_px, new Rectangle(tx - 7, ty - 10, 15, 1), new Color(150, 162, 178, 200));
-        _sb.Draw(_px, new Rectangle(tx - 12, ty + 2, 1, 11), new Color(140, 152, 170, 150));
+        _sb.Draw(_px, new Rectangle(tx - 5, ty - 13, 10, 1), new Color(168, 180, 196, 220));
+        _sb.Draw(_px, new Rectangle(tx - 10, ty + 3, 1, 10), new Color(150, 162, 180, 170));
+        _sb.Draw(_px, new Rectangle(tx - 9, ty - 2, 17, 1), new Color(150, 162, 180, 160));
+        // 栈桥：几道板缝，给下半屏一点结构
+        for (int i = 0; i < 3; i++)
+            _sb.Draw(_px, new Rectangle(0, 276 + i * 14, VW, 1), new Color(96, 86, 70, 40));
         // 缆绳
         for (int i = 0; i < 14; i++)
             _sb.Draw(_px, new Rectangle(tx + 8 + i, ty + 8 + (i % 4) * 2, 1, 1), new Color(126, 110, 78));
