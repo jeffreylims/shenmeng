@@ -124,10 +124,10 @@ def dirt(n):
     r = random.Random(1100 + n)
     im = Image.new("RGBA", (T, T), C(D[3]))
     # 土块团
-    for _ in range(9):
+    for _ in range(6):
         cx, cy = r.randrange(1, 31), r.randrange(1, 31)
         rx, ry = r.randint(2, 5), r.randint(1, 3)
-        col = C(D[3] if r.random() < 0.6 else D[5])
+        col = C(D[3] if r.random() < 0.8 else D[4])
         for y in range(cy - ry, cy + ry + 1):
             for x in range(cx - rx, cx + rx + 1):
                 if ((x - cx) / max(1, rx)) ** 2 + ((y - cy) / max(1, ry)) ** 2 <= 1:
@@ -135,9 +135,9 @@ def dirt(n):
                     if y == cy - ry:
                         put(im, x, y, C(D[5]))  # 顶面受光
     # 碎石
-    for _ in range(7):
+    for _ in range(5):
         x, y = r.randrange(1, 30), r.randrange(1, 30)
-        put(im, x, y, C("#847a68"))
+        put(im, x, y, C("#7a7160"))
         put(im, x + 1, y, C("#6b6252"))
         put(im, x, y + 1, C("#3d362b"))
     # 脚印：两道浅坑

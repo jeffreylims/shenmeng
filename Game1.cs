@@ -172,7 +172,7 @@ public partial class Game1 : Game
             _heroPos = new Vector2(int.Parse(xy[0]) * T + T * 0.5f, int.Parse(xy[1]) * T + T * 0.5f + 8);
         }
         _tint = _scene == "island" ? new Color(172, 178, 196)
-            : _map.IsRoom ? new Color(228, 216, 198) : Night;
+            : _map.IsRoom ? new Color(216, 220, 226) : Night;
         _cam = CamTarget();
         if (_shotPath == null && !_doSave && !_selftest)
         {
@@ -314,7 +314,7 @@ public partial class Game1 : Game
         _scene = name;
         _map = MapData.Load(Path.Combine(RootDir(), "assets/maps", name + ".txt"), name);
         _heroPos = new Vector2(sx * T + T * 0.5f, sy * T + T * 0.5f);
-        _tint = name == "island" ? new Color(172, 178, 196) : _map.IsRoom ? new Color(228, 216, 198) : Night;
+        _tint = name == "island" ? new Color(172, 178, 196) : _map.IsRoom ? new Color(216, 220, 226) : Night;
         _bubbleName = null;
         _bubbleText = null;
         _showCase = false;
