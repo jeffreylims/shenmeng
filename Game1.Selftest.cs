@@ -320,6 +320,31 @@ public partial class Game1
         var gpFrame = InputFrame.Read(default, default, pad, padPrev, default, false, false);
         Chk("输入 · 手柄 A 键 + 左摇杆映射", gpFrame.Confirm && gpFrame.Move.X < -0.5f);
 
+        // 19) 可操作：面板门控、点击坐标换算、点击走位
+        Chk("操作 · 无面板时允许走路", !InputFrame.PanelBlocks(false, false, false, false, false, false, false));
+        Chk("操作 · 简报打开挡住走路", InputFrame.PanelBlocks(true, false, false, false, false, false, false));
+        Chk("操作 · 案卷打开挡住走路", InputFrame.PanelBlocks(false, false, true, false, false, false, false));
+        Chk("操作 · 对话打开挡住走路", InputFrame.PanelBlocks(false, false, false, false, true, false, false));
+        Chk("操作 · 过场/结局/苏醒都挡住走路",
+            InputFrame.PanelBlocks(false, true, false, false, false, false, false)
+            && InputFrame.PanelBlocks(false, false, false, false, false, true, false)
+            && InputFrame.PanelBlocks(false, false, false, false, false, false, true));
+        var mid = InputFrame.ScreenToInternal(new Vector2(960, 540), 1920, 1080);
+        Chk("操作 · 1920×1080 居中映射到 320,180", MathF.Abs(mid.X - 320) < 0.01f && MathF.Abs(mid.Y - 180) < 0.01f);
+        var edge = InputFrame.ScreenToInternal(new Vector2(642, 361), 1280, 720);
+        Chk("操作 · 1280×720 黑边偏移正确", MathF.Abs(edge.X - 321) < 0.01f && MathF.Abs(edge.Y - 180.5f) < 0.01f);
+        _heroPos = new Vector2(12 * T + T * 0.5f, 8 * T + T * 0.5f);
+        _moveTo = _heroPos + new Vector2(48, 0);
+        var dir1 = ClickMove();
+        Chk("操作 · 点击地面给出朝向", dir1.X > 0.9f && MathF.Abs(dir1.Y) < 0.1f);
+        _moveTo = _heroPos + new Vector2(4, 0);
+        var dir2 = ClickMove();
+        Chk("操作 · 到点后清掉目标", dir2 == Vector2.Zero && _moveTo == null);
+        _footRow.Clear(); _sheetPix.Clear();
+        var ptex = Px.Get(Px.Chars, "player");
+        int fr = FootRow(ptex, "player", 0, 0);
+        Chk($"接地 · 玩家站立帧脚底实测行 {fr}", fr >= 58 && fr <= 63);
+
         try { File.Delete(SavePath); } catch { }
         Console.WriteLine(fail == 0 ? "FAILS:0" : $"FAILS:{fail}");
         return fail;

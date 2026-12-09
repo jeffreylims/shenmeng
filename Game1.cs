@@ -345,6 +345,14 @@ public partial class Game1 : Game
         var kb = Keyboard.GetState();
         var gp = GamePad.GetState(PlayerIndex.One);
         _in = InputFrame.Read(kb, _prevKb, gp, _prevGp, TouchPanel.GetState(), _touchMode, _showCase || _dreamMap);
+        HandleClick();
+        if (!IsActive)
+        {
+            // 失焦就冻结：不发按键、不挪人，画面上提示点一下窗口
+            _prevKb = kb; _prevGp = gp;
+            base.Update(gt);
+            return;
+        }
         if (kb.IsKeyDown(Keys.Escape) && !_showCase) { SaveGame(); Exit(); }
 
         bool pressedSpace = _in.Confirm;
@@ -372,10 +380,21 @@ public partial class Game1 : Game
         }
         if (_briefing)
         {
-            if (pressedSpace || pressedEnter || prsM) _briefing = false;
-            _prevKb = kb;
-            base.Update(gt);
-            return;
+            if (pressedSpace || pressedEnter || prsM)
+            {
+                _briefing = false;
+                _prevKb = kb;
+                base.Update(gt);
+                return;
+            }
+            if (_in.Move == Vector2.Zero)
+            {
+                _prevKb = kb;
+                base.Update(gt);
+                return;
+            }
+            // 方向键第一下先关面板，同一帧接着往下走，开局不会“按了没反应”
+            _briefing = false;
         }
         if (prsM) _dreamMap = !_dreamMap;
         if (_dreamMap)
@@ -386,6 +405,7 @@ public partial class Game1 : Game
             return;
         }
         _prevKb = kb;
+        if (_narrT > 0 && _in.Move != Vector2.Zero) _narrT = 0;
 
         if (pressedJ) { _showCase = !_showCase; _bubbleText = null; }
 
@@ -501,6 +521,12 @@ public partial class Game1 : Game
                 else _showCase = false;
             }
         }
+        if (_showCase)
+        {
+            _moveTo = null; _walking = false;
+            base.Update(gt);
+            return;
+        }
         if (_talkNpc != null)
         {
             bool esc = kb.IsKeyDown(Keys.Escape) && !_prevKb.IsKeyDown(Keys.Escape);
@@ -550,6 +576,9 @@ public partial class Game1 : Game
         }
 
         var mv = _in.Move;
+        if (mv != Vector2.Zero) _moveTo = null;
+        if (mv == Vector2.Zero && _walkDir == Vector2.Zero && _moveTo.HasValue)
+            mv = ClickMove();
 
         if (_walkDir != Vector2.Zero) mv = _walkDir;
         _walking = mv != Vector2.Zero;
@@ -563,6 +592,15 @@ public partial class Game1 : Game
             if (_stepAcc > 26f) { _stepAcc = 0f; Sfx.Play("step", 0.45f); }
             var np = _heroPos + mv * 120f * (float)dt;
             if (!Blocked(np)) _heroPos = np;
+            else
+            {
+                // 斜着撞墙时沿单轴滑一下，贴着墙角也能走过去
+                var nx = _heroPos + new Vector2(mv.X, 0) * 120f * (float)dt;
+                var ny = _heroPos + new Vector2(0, mv.Y) * 120f * (float)dt;
+                if (mv.X != 0 && !Blocked(nx)) _heroPos = nx;
+                else if (mv.Y != 0 && !Blocked(ny)) _heroPos = ny;
+                else _moveTo = null;
+            }
         }
 
         // 门：脚底所在格
@@ -756,6 +794,7 @@ public partial class Game1 : Game
         DrawAbilityFx();
         DrawHud();
         DrawTouch();
+        if (!IsActive) DrawFocusHint();
         if (_cutKey == null)
         {
             DrawGuide();
@@ -1701,16 +1740,18 @@ public partial class Game1 : Game
             int sx = (int)a.pos.X - cx;
             int sy = (int)a.pos.Y - cy;
 
+            // 贴脚投影：压在脚底那一行上，不是压在格心
             var sh = GroundShadow(a.pos);
-            _sb.Draw(_px, new Rectangle(sx - 10, sy - 3, 20, 4), new Color(sh, 100));
-            _sb.Draw(_px, new Rectangle(sx - 6, sy - 2, 13, 3), new Color(sh, 150));
-            _sb.Draw(_px, new Rectangle(sx - 4, sy - 1, 9, 2), new Color(sh, 185));
+            _sb.Draw(_px, new Rectangle(sx - 11, sy - 4, 22, 5), new Color(sh, 95));
+            _sb.Draw(_px, new Rectangle(sx - 7, sy - 3, 15, 4), new Color(sh, 145));
+            _sb.Draw(_px, new Rectangle(sx - 4, sy - 2, 9, 3), new Color(sh, 180));
 
-            // 脚底落在格子下缘；走路时重心上下 3px，不是平移滑动
+            // 接地：按这一帧实测的脚底行对齐到 a.pos，不是按 64 框底部对齐
             int bob = a.walk ? (int)MathF.Round(MathF.Sin((float)(a.anim * 6.283)) * 1.6f) : 0;
             float ds2 = Depth.Scale(a.pos.Y, cy, VH);
             int dw = (int)(64 * ds2), dh = (int)(64 * ds2);
-            _sb.Draw(tex, new Rectangle(sx - dw / 2, sy - dh + bob, dw, dh),
+            int foot = FootRow(tex, a.id, row, col);
+            _sb.Draw(tex, new Rectangle(sx - dw / 2, sy - dh + (63 - foot) + bob, dw, dh),
                      new Rectangle(col * 64, row * 64, 64, 64),
                      _tint * Depth.Alpha(a.pos.Y, cy, VH));
         }

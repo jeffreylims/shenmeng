@@ -71,7 +71,7 @@ public partial class Game1
         _sb.Draw(_px, new Rectangle(x + 16, ry + 6, w - 32, 1), new Color(90, 80, 62, (int)(200 * a)));
         PixelFont.Draw(_sb, "进门先看遗体。值夜室在村口东边，灯塔脚下。", x + 16, ry + 16,
             new Color(196, 178, 146) * a);
-        string tip = "空格 接案";
+        string tip = "空格 接案 · 方向键也能直接走";
         PixelFont.Draw(_sb, tip, x + w - 16 - PixelFont.Measure(tip), y + h - 24,
             new Color(226, 196, 132) * a);
     }

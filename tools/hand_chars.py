@@ -210,19 +210,29 @@ def sprite_frame(sp, dirn, frame):
     a0, a1 = t0 + 2, t1 - 1
     ac = coat if outer != "shawl" else shirt
     if side:
-        R(cx - 8, a0 + arm, cx - 4, a1, ac)
+        elbow_s = (a0 + a1) // 2
+        R(cx - 8, a0 + arm, cx - 4, elbow_s + 1, ac)                # 上臂
+        R(cx - 9, elbow_s, cx - 4, a1, dark(ac, .12))               # 前臂前探
         R(cx - 8, a0 + arm, cx - 7, a1, light(ac, .18))
-        R(cx - 8, a1, cx - 4, a1 + 3, skin)
+        P(cx - 5, elbow_s, dark(ac, .4))                            # 肘褶
+        R(cx - 9, a1 - 1, cx - 4, a1, dark(ac, .34))
+        R(cx - 9, a1, cx - 5, a1 + 3, skin)
     else:
-        R(cx - 11, a0 - arm, cx - 8, a1, light(ac, .1))
-        R(cx + 8, a0 + arm, cx + 11, a1, dark(ac, .16))
-        R(cx - 9, a0 - arm, cx - 8, a1, dark(ac, .5))              # 臂缝
+        elbow = (a0 + a1) // 2
+        R(cx - 11, a0 - arm, cx - 8, elbow + 1, light(ac, .1))       # 上臂
+        R(cx - 12, elbow, cx - 8, a1, light(ac, .07))                # 前臂外折 1px
+        R(cx + 8, a0 + arm, cx + 12, elbow + 1, dark(ac, .16))
+        R(cx + 9, elbow, cx + 12, a1, dark(ac, .2))
+        R(cx - 9, a0 - arm, cx - 8, a1, dark(ac, .5))               # 臂缝
         R(cx + 8, a0 + arm, cx + 9, a1, dark(ac, .52))
-        R(cx - 11, a0 - arm, cx - 10, a1, light(ac, .22))
-        R(cx + 10, a0 + arm, cx + 11, a1, dark(ac, .28))
-        R(cx - 11, a1, cx - 8, a1 + 3, skin)                       # 手
-        R(cx + 8, a1, cx + 11, a1 + 3, dark(skin, .22))
-        P(cx - 10, a1, light(skin, .26))
+        R(cx - 12, elbow, cx - 11, a1, light(ac, .24))              # 前臂受光边
+        P(cx - 9, elbow, dark(ac, .4)); P(cx - 9, elbow + 1, dark(ac, .3))   # 肘褶
+        P(cx + 9, elbow, dark(ac, .45))
+        R(cx - 12, a1 - 1, cx - 8, a1, dark(ac, .3))                # 袖口
+        R(cx + 9, a1 - 1, cx + 12, a1, dark(ac, .34))
+        R(cx - 12, a1, cx - 9, a1 + 3, skin)                        # 手
+        R(cx + 9, a1, cx + 12, a1 + 3, dark(skin, .22))
+        P(cx - 11, a1, light(skin, .26))
 
     # ---------------- 头 ----------------
     h0 = 9 + bob
@@ -269,8 +279,10 @@ def sprite_frame(sp, dirn, frame):
         R(cx - 6, h0, cx - 1, h0 + 1, light(hair, .16))
         R(cx - 7, h0 + 3, cx - 4, h0 + 9, hair2)
         R(cx + 4, h0 + 3, cx + 7, h0 + 9, hair2)
-        R(cx - 9, h0 + 5, cx - 5, h0 + 10, hair2)      # 低髻
-        R(cx - 9, h0 + 5, cx - 8, h0 + 10, hair)
+        R(cx - 10, h0 + 3, cx - 4, h0 + 11, hair2)     # 低髻（提到肩线上方才看得见）
+        R(cx - 10, h0 + 3, cx - 9, h0 + 8, hair)
+        R(cx - 8, h0 + 4, cx - 7, h0 + 6, light(hair, .22))
+        P(cx - 5, h0 + 9, light(hair, .12))
     elif hat == "long":
         R(cx - 6, h0 - 1, cx + 6, h0 + 3, hair)
         R(cx - 3, h0 - 1, cx + 2, h0, light(hair, .12))
@@ -299,10 +311,19 @@ def sprite_frame(sp, dirn, frame):
             R(cx + 1, h0 + 8, cx + 3, h0 + 10, dark(sp["hair"], .26))
             P(cx - 2, h0 + 9, "#8a4b40"); P(cx - 1, h0 + 9, "#8a4b40")
             P(cx, h0 + 9, "#8a4b40"); P(cx + 1, h0 + 9, "#8a4b40")
+            # 须丝：竖一缕一缕，底下收尖，不再是整块白板
+            for x, sh in ((cx - 3, .34), (cx, 0.0), (cx + 3, .3)):
+                ly = h0 + 8 if x != cx else h0 + 9
+                P(x, ly, dark(sp["hair"], sh)); P(x, ly + 1, dark(sp["hair"], sh + .1))
+                P(x, ly + 2, dark(sp["hair"], sh + .18))
+            P(cx - 1, h0 + 13, dark(sp["hair"], .2)); P(cx + 1, h0 + 13, dark(sp["hair"], .24))
+            P(cx, h0 + 14, dark(sp["hair"], .3))
         elif beard == "mustache":
-            R(cx - 3, h0 + 8, cx - 1, h0 + 9, sp["hair"])
-            R(cx + 1, h0 + 8, cx + 3, h0 + 9, sp["hair"])
-            P(cx - 3, h0 + 8, light(sp["hair"], .18))
+            R(cx - 4, h0 + 9, cx - 1, h0 + 10, sp["hair"])
+            R(cx + 1, h0 + 10, cx + 4, h0 + 9, sp["hair"])
+            R(cx - 1, h0 + 16, cx + 1, h0 + 17, dark(sp["hair"], .3))   # 下巴一小撮，跟脸拉开
+            P(cx - 4, h0 + 9, light(sp["hair"], .2))
+            P(cx + 3, h0 + 9, dark(sp["hair"], .22))
         elif beard == "stubble":
             for i in range(4):
                 P(cx - 4 + i * 3, h0 + 11, dark(skin, .5))

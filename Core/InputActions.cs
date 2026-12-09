@@ -47,6 +47,19 @@ public struct InputFrame
         (Act.Case, "案卷"),
     };
 
+
+    /// <summary>后缓冲像素 → 内部 640×360：整数缩放 + 居中黑边。</summary>
+    public static Vector2 ScreenToInternal(Vector2 screen, int bbW, int bbH)
+    {
+        int sc = Math.Max(1, Math.Min(bbW / 640, bbH / 360));
+        float dxo = (bbW - 640 * sc) / 2f, dyo = (bbH - 360 * sc) / 2f;
+        return new Vector2((screen.X - dxo) / sc, (screen.Y - dyo) / sc);
+    }
+
+    /// <summary>面板开没开会拦住走路：自测里直接拿它验状态机。</summary>
+    public static bool PanelBlocks(bool briefing, bool cut, bool caseOpen, bool map, bool talk, bool ending, bool awake)
+        => briefing || cut || caseOpen || map || talk || ending || awake;
+
     public static InputFrame Read(KeyboardState kb, KeyboardState prev, GamePadState gp, GamePadState gpp,
         TouchCollection touch, bool touchMode, bool menuMode)
     {
