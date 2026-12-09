@@ -27,6 +27,7 @@ public static class Terrain
         floorLayer = false;
         char c = m.At(x, y);
         int h = Math.Abs(x * 7 + y * 13) % 3;
+        int hv = Math.Abs(x * 13 + y * 29);
 
         if (m.IsRoom)
         {
@@ -45,7 +46,7 @@ public static class Terrain
 
         switch (c)
         {
-            case '.': return "grass" + h;
+            case '.': return "grass" + (hv % 6);
             case ',':
                 // 土格贴草的那一侧才带草边，草格不画边，避免两层边叠成花边
                 if (m.At(x, y - 1) == '.') return "grass_dirt_n";
@@ -59,8 +60,8 @@ public static class Terrain
                 if (m.At(x - 1, y) == '~') return "sand_water_w";
                 if (m.At(x + 1, y) == '~') return "sand_water_e";
                 if (m.At(x, y + 1) == '.') return "grass_sand_s";
-                return "sand0";
-            case '~': return "water0";
+                return "sand" + (hv % 4);
+            case '~': return "water" + (hv % 4);
             case 'k':
                 {
                     // 礁群底：跟着周围的滩面铺，别在沙滩上露出整块水
@@ -109,7 +110,7 @@ public static class Terrain
         }
         // 物件格/标记格：按邻居给一块地面，不让地图漏黑
         if (m.At(x, y + 1) == ',' || m.At(x, y - 1) == ',') return "dirt" + h;
-        if (m.At(x, y + 1) == 's' || m.At(x, y - 1) == 's') return "sand0";
+        if (m.At(x, y + 1) == 's' || m.At(x, y - 1) == 's') return "sand" + (hv % 4);
         return "grass" + h;
     }
 }

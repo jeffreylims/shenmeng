@@ -672,7 +672,8 @@ public partial class Game1 : Game
                 _sb.Draw(tex, new Rectangle((int)(p.X - _cam.X - r), (int)(p.Y - _cam.Y - r), d, d),
                     (warm ? new Color(252, 210, 170) : new Color(150, 182, 218)) * (0.38f + 0.28f * lf));
             }
-            _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(26, 21, 14));
+            // 环境不再整屏加暖黄，改成压一层冷灰，暖只留在灯池里
+            _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(24, 30, 40, 150));
             if (_map.IsRoom)
             {
                 SoftGlow(VW * 0.30f, VH * 0.42f, 150f, new Color(250, 206, 156, 78));
@@ -1597,10 +1598,14 @@ public partial class Game1 : Game
                 {
                     if (_map.At(x, y) != '.') continue;
                     int hv = Math.Abs(x * 37 + y * 61 + 11);
-                    if (hv % 5 != 0) continue;
-                    var d = Px.Get(Px.Decor, hv % 2 == 0 ? "tuft0" : "tuft1");
+                    if (hv % 3 != 0) continue;            // 三格里撒一簇，别整片均匀
+                    var d = Px.Get(Px.Decor, "tuft" + (hv % 3));
                     if (d != null)
-                        _sb.Draw(d, new Rectangle(x * T - cx, y * T - cy, T, T), _tint);
+                    {
+                        int ox = (hv / 3) % 9 - 4, oy = (hv / 7) % 5 - 3;   // 错开格心，打散瓦片格
+                        _sb.Draw(d, new Rectangle(x * T - cx + ox, y * T - cy + oy, T, T),
+                            _tint * (0.94f + (hv % 4) * 0.03f));
+                    }
                 }
             }
         }
