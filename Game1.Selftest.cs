@@ -213,6 +213,32 @@ public partial class Game1
             if (t == null || t.Width != 256 || t.Height != 256) badFrame++;
         }
         Chk($"人物 · 七人帧表为 4×4 的 64px（异常 {badFrame}）", badFrame == 0);
+
+        // 15b2) v27：CC0 包帧表 —— id 一一对应、16 帧无空帧、许可与源图在库
+        int missT = 0, dupT = 0, emptyT = 0;
+        var uniqT = new HashSet<object>();
+        foreach (var id in new[] { "player", "holman", "cole", "ned", "betty", "kayla", "tom" })
+        {
+            var t = Px.Get(Px.Chars, id);
+            if (t == null) { missT++; continue; }
+            if (!uniqT.Add(t)) dupT++;
+            var buf = new Color[t.Width * t.Height];
+            t.GetData(buf);
+            for (int r = 0; r < 4; r++)
+                for (int c = 0; c < 4; c++)
+                {
+                    int on = 0;
+                    for (int y = 0; y < 64; y++)
+                        for (int x = 0; x < 64; x++)
+                            if (buf[(r * 64 + y) * t.Width + (c * 64 + x)].A > 10) on++;
+                    if (on < 120) emptyT++;
+                }
+        }
+        Chk($"人物 · 七人帧表与 id 一一对应（缺 {missT}，重 {dupT}）", missT == 0 && dupT == 0);
+        Chk($"人物 · 16 帧均非空（空帧 {emptyT}）", emptyT == 0);
+        Chk("合规 · CC0 源图与许可文件在库",
+            File.Exists(Path.Combine(RootDir(), "assets/px2/_src/cc0_rpg_walk.png")) &&
+            File.Exists(Path.Combine(RootDir(), "assets/px2/chars/LICENSE-cc0.txt")));
         int noArt = 0;
         foreach (var id in new[] { "player", "holman", "cole", "ned", "betty", "kayla", "tom" })
             if (Px.Get(Px.PortraitHi, id) == null) noArt++;

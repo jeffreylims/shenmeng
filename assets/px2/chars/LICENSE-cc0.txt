@@ -1,0 +1,19 @@
+CC0 1.0 Universal — 七人地图帧表（v27）
+
+源包：2D RPG Character Walk Spritesheet
+作者：Eldiran（OpenGameArt 用户页 https://opengameart.org/users/eldiran）
+页面：https://opengameart.org/content/2d-rpg-character-walk-spritesheet
+文件：https://opengameart.org/sites/default/files/rpg_sprite_walk.png
+许可：页面 License(s) 同时挂 CC-BY 4.0 与 CC0 1.0（双许可，任选其一）。
+      本项目取 CC0 1.0 分支（https://creativecommons.org/publicdomain/zero/1.0/），
+      因此无署名义务；作者 Eldiran 仍记录在案以便追溯。
+下载日期：2026-12-10
+仓库留档：assets/px2/_src/cc0_rpg_walk.png（原始 192×128 图，未改动）
+
+本项目改动（由 tools/cc0_chars.py 生成）：
+- 按 16 色索引表把发/肤/衣/裤换成项目冷灰低饱和色板，保留原图明暗分层；
+- 叠帽子（礼帽/扁帽/渔夫帽）、发髻、长发、胡须（全须/八字/胡茬）、围裙、披肩、提灯；
+- 每帧 ×2 最近邻放大到 64×64，拼 256×256（4 向 ×4 帧，行序 下/上/左/右）；
+- 右侧向由左侧向镜像得到（源包本身即镜像关系）。
+
+许可原文：https://creativecommons.org/publicdomain/zero/1.0/legalcode
