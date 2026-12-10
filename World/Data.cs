@@ -19,6 +19,7 @@ public class ObjDef
     public string ev { get; set; }
     public string cat { get; set; }
     public bool fake { get; set; }
+    public int stage { get; set; }          // 0=第一关（默认） 2=第二关
 }
 
 public class Topic
@@ -27,6 +28,7 @@ public class Topic
     public string label { get; set; }
     public List<string> need { get; set; }
     public string text { get; set; }
+    public int stage { get; set; }          // 0=第一关（默认） 2=第二关
 }
 
 public class NpcDef

@@ -11,9 +11,15 @@ partial class Game1
     int _choiceSel;
     float _choiceT;
 
-    const string ChoiceTitle = "码 头 · 天 快 亮 了";
-    const string ChoiceAsk = "汤姆蹲在栈桥尽头，手里攥着一截缆绳。";
-    const string ChoiceAsk2 = "他儿子在船上。他知道船碎了，还不知道人也没了。";
+    const string ChoiceTitle1 = "码 头 · 天 快 亮 了";
+    const string ChoiceAsk1 = "汤姆蹲在栈桥尽头，手里攥着一截缆绳。";
+    const string ChoiceAsk2_1 = "他儿子在船上。他知道船碎了，还不知道人也没了。";
+    const string ChoiceTitle2 = "机 房 · 天 快 亮 了";
+    const string ChoiceAsk2_2 = "内德站在铁梯下面，手里攥着那截换下来的灯芯。";
+    const string ChoiceAsk2_3 = "【第二关占位】他补过值班簿。你知道，他也知道你知道。";
+    string ChoiceTitle => _stage == 2 ? ChoiceTitle2 : ChoiceTitle1;
+    string ChoiceAsk => _stage == 2 ? ChoiceAsk2_2 : ChoiceAsk1;
+    string ChoiceAsk2 => _stage == 2 ? ChoiceAsk2_3 : ChoiceAsk2_1;
 
     static readonly string[] OptTell =
     {
@@ -27,12 +33,45 @@ partial class Game1
         "把那一页记录收进案卷，不给他看。"
     };
 
-    string[] OptText => _choiceSel == 0 ? OptTell : OptHide;
+    static readonly string[] OptTell2 =
+    {
+        "交上去：把补过的那页值班簿誊清，签名。",
+        "让灯塔重新亮起来，海面上一件事都不留。"
+    };
+
+    static readonly string[] OptHide2 =
+    {
+        "压下来：把那页折进案卷最底下。",
+        "让他照旧守夜班，你当没看见。"
+    };
+
+    string[] OptAll => _choiceSel == 0 ? (_stage == 2 ? OptTell2 : OptTell) : (_stage == 2 ? OptHide2 : OptHide);
+    string[] OptText => OptAll;
 
     void DrawChoice()
     {
         _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(8, 10, 14, 250));
 
+        if (_stage == 2)
+        {
+            // 第二关占位：不画码头，画机房的铁梯和泵座
+            int lx = 470;
+            _sb.Draw(_px, new Rectangle(lx, 120, 3, 150), new Color(52, 54, 60));
+            _sb.Draw(_px, new Rectangle(lx + 34, 120, 3, 150), new Color(52, 54, 60));
+            for (int i = 0; i < 6; i++)
+                _sb.Draw(_px, new Rectangle(lx, 132 + i * 24, 38, 3), new Color(62, 64, 70));
+            _sb.Draw(_px, new Rectangle(300, 236, 120, 26), new Color(40, 42, 48));   // 泵座
+            _sb.Draw(_px, new Rectangle(306, 230, 20, 8), new Color(58, 60, 66));     // 压力表
+            _sb.Draw(_px, new Rectangle(430, 250, 26, 20), new Color(34, 36, 42));    // 提灯底影
+            _sb.Draw(_px, new Rectangle(438, 240, 10, 12), new Color(236, 190, 104, 220));
+            for (int i = 1; i <= 3; i++)
+                _sb.Draw(_px, new Rectangle(430 - i * 6, 236 - i * 4, 26 + i * 12, 20 + i * 8),
+                    new Color(238, 188, 100, (int)(14 - i * 4)));
+            for (int i = 0; i < 3; i++)
+                _sb.Draw(_px, new Rectangle(0, 276 + i * 14, VW, 1), new Color(86, 88, 96, 40));
+            DrawChoiceText();
+            return;
+        }
         // 天光：海面一条冷灰，越往下越暗
         for (int i = 0; i < 64; i++)
         {
@@ -75,6 +114,11 @@ partial class Game1
             _sb.Draw(_px, new Rectangle(tx - 27 - i * 4, ty + 14 - i * 3, 14 + i * 8, 12 + i * 6),
                 new Color(240, 190, 100, (int)(16 - i * 4)));
 
+        DrawChoiceText();
+    }
+
+    void DrawChoiceText()
+    {
         var head = ChoiceTitle;
         PixelFont.Draw(_sb, head, (VW - PixelFont.Measure(head)) / 2, 42, new Color(214, 202, 176));
         _sb.Draw(_px, new Rectangle(150, 64, VW - 300, 1), new Color(96, 92, 84, 180));
@@ -111,7 +155,9 @@ partial class Game1
             tell ? new Color(232, 206, 156) : new Color(150, 168, 186));
         _sb.Draw(_px, new Rectangle(120, 62, VW - 240, 1), new Color(110, 100, 80));
 
-        string[] body = tell
+        string[] body = _stage == 2
+            ? (tell ? Case2.OutcomeTell : Case2.OutcomeHide)
+            : tell
             ? new[]
             {
                 "汤姆听完没有抬头。他把那截缆绳在手腕上又绕了一圈，",
@@ -141,10 +187,14 @@ partial class Game1
             by += 20;
         }
 
-        PixelFont.Draw(_sb, "第一层梦 · 完", (VW - PixelFont.Measure("第一层梦 · 完")) / 2, 268,
+        string lay = _layer switch { 1 => "一", 2 => "二", 3 => "三", 4 => "四", 5 => "五", _ => _layer.ToString() };
+        string fin = $"第{lay}层梦 · 完";
+        PixelFont.Draw(_sb, fin, (VW - PixelFont.Measure(fin)) / 2, 268,
             new Color(148, 138, 116));
-        string hook = tell ? "第二层：有人把灯重新点亮的那一夜。"
-                           : "第二层：灯亮起来以后，他还在码头站着。";
+        string hook = _stage == 2
+            ? (tell ? Case2.HookTell : Case2.HookHide)
+            : (tell ? "第二层：有人把灯重新点亮的那一夜。"
+                    : "第二层：灯亮起来以后，他还在码头站着。");
         PixelFont.Draw(_sb, hook, (VW - PixelFont.Measure(hook)) / 2, 288, new Color(120, 130, 146));
         PixelFont.Draw(_sb, "Enter 收下这一夜", VW - 140, 314, new Color(132, 124, 108));
     }

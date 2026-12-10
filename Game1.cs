@@ -31,8 +31,13 @@ public partial class Game1 : Game
     readonly List<string> _clues = new();
     bool _showCase;
     int _caseSel;
-    static readonly string[] Suspects = { "霍尔曼", "科尔", "内德", "贝蒂", "凯拉", "汤姆" };
-    static readonly string[] TlNeed = { "EV_LEDGER", "EV_WATCH", "EV_WICK", "EV_BOAT" };
+    static readonly string[] Suspects1 = { "霍尔曼", "科尔", "内德", "贝蒂", "凯拉", "汤姆" };
+    static readonly string[] TlNeed1 = { "EV_LEDGER", "EV_WATCH", "EV_WICK", "EV_BOAT" };
+    int _stage = 1;                                   // 1=第一关（默认） 2=第二关骨架
+    string[] Suspects => _stage == 2 ? Case2.Suspects : Suspects1;
+    string[] TlNeed => _stage == 2 ? Case2.TlNeed : TlNeed1;
+    bool StageObj(ObjDef o) => _stage == 2 ? o.stage == 2 : o.stage == 0;
+    bool StageTopic(Topic t) => _stage == 2 ? t.stage == 2 : t.stage == 0;
     bool TlOpen(int idx) => idx >= 0 && idx < TlNeed.Length && _evidence.Contains(TlNeed[idx]);
     readonly int[] _susState = new int[6];   // 0 存疑 1 有嫌疑 2 已排除
     int _clueSel, _caseFocus;               // 0 线索栏 1 人栏
@@ -83,8 +88,9 @@ public partial class Game1 : Game
     Vector2 _walkDir = Vector2.Zero;
     public Game1(string shotPath = null, int shotFrames = 0, string startScene = "village", bool demoTalk = false,
         bool demoCase = false, string at = null, string walk = null, bool noNarr = false, bool doSave = false, string demoConfront = null, string demoEnding = null,
-        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false, bool demoTouch = false)
+        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false, bool demoTouch = false, int demoStage = 0)
     {
+        if (demoStage == 2) { _stage = 2; _layer = 2; if (startScene == "village") startScene = Case2.Scene; }
         _demoBrief = demoBrief;
         _demoMap = demoMap;
         _demoCycle = demoCycle;
@@ -306,7 +312,17 @@ public partial class Game1 : Game
         }
         else if (_scene == "room_tavern") Add("cole", 11 * T, 8 * T);
         else if (_scene == "room_office") Add("ned", 12 * T, 10 * T);
-        else if (_scene == "room_engine") Add("ned", 4 * T, 9 * T);
+        else if (_scene == "room_engine")
+        {
+            Add("ned", 4 * T, 9 * T);
+            if (_stage == 2)
+            {
+                Add("cole", 14 * T, 7 * T);
+                Add("betty", 15 * T, 9 * T);
+                Add("kayla", 7 * T, 7 * T);
+                Add("tom", 12 * T, 10 * T);
+            }
+        }
     }
 
     void EnterScene(string name, int sx, int sy)
@@ -429,7 +445,11 @@ public partial class Game1 : Game
             {
                 if (pressedEnter || pressedSpace) PlayCut("pier", "choice");
             }
-            else if (pressedEnter || pressedSpace) { _showEnding = false; _showCase = false; }
+            else if (pressedEnter || pressedSpace)
+            {
+                if (_stage == 2 && _choice >= 0) { Case2Restart(); base.Update(gt); return; }
+                _showEnding = false; _showCase = false;
+            }
             base.Update(gt);
             return;
         }
@@ -438,10 +458,9 @@ public partial class Game1 : Game
             if (PressCount >= 4)
             {
                 var missing = new List<string>();
-                if (!_evidence.Contains("EV_WICK")) missing.Add("灯芯（谁动了灯）");
-                if (!_evidence.Contains("EV_PILL")) missing.Add("药瓶（他为什么没反抗）");
-                if (!_evidence.Contains("EV_WINDOW")) missing.Add("窗栓（人怎么出的屋）");
-                bool named = Suspects[_caseSel] == "霍尔曼";
+                for (int i = 0; i < KeyEv.Length; i++)
+                    if (!_evidence.Contains(KeyEv[i])) missing.Add(KeyName[i]);
+                bool named = Suspects[_caseSel] == (_stage == 2 ? Case2.Answer : "霍尔曼");
                 _verdict = named && missing.Count == 0 ? 1 : 2;
                 if (missing.Count > 0)
                 {
@@ -450,7 +469,7 @@ public partial class Game1 : Game
                 }
                 else if (!named)
                 {
-                    _caseMsg = $"{Suspects[_caseSel]} 站不住三件事：灯芯、药瓶、窗栓都指向同一个人。";
+                    _caseMsg = $"{Suspects[_caseSel]} 站不住这三件事，它们都指向同一个人。";
                     _caseMsgBad = true;
                 }
                 if (_verdict == 2) Sfx.Play("wrong", 0.8f);
@@ -532,7 +551,7 @@ public partial class Game1 : Game
             bool esc = kb.IsKeyDown(Keys.Escape) && !_prevKb.IsKeyDown(Keys.Escape);
             bool up2 = kb.IsKeyDown(Keys.Up) && !_prevKb.IsKeyDown(Keys.Up);
             bool dn2 = kb.IsKeyDown(Keys.Down) && !_prevKb.IsKeyDown(Keys.Down);
-            var ts = _talkNpc.topics ?? new List<Topic>();
+            var ts = (_talkNpc.topics ?? new List<Topic>()).FindAll(StageTopic);
             if (_talkText != null)
             {
                 if (pressedSpace || pressedEnter || esc) _talkText = null;
@@ -787,6 +806,7 @@ public partial class Game1 : Game
         GraphicsDevice.SetRenderTarget(_rt);
         GraphicsDevice.Clear(new Color(10, 12, 16));
 
+        if (_showEnding || _choiceOpen) { _bubbleText = null; _narrT = 0f; }
         _sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp, null, null, null, Matrix.Identity);
         DrawWorld();
         DrawLights();
@@ -874,6 +894,8 @@ public partial class Game1 : Game
         if (_scene == "island")
             return "船碎成三段，肋骨插在礁石缝里。\n帆布下面，是他们把三个人摆整齐的地方。";
         if (_map.IsRoom)
+            if (_stage == 2 && _scene == Case2.Scene)
+                return "【第二关占位】灯油烧干在泵座下，墙上还挂着换班的粉笔字。\n铁梯的第三级是湿的。";
             return _scene switch
             {
                 "room_tavern" => "炉火在响，没有人说话。\n角落里有人一直在擦同一张货单。",
@@ -894,6 +916,7 @@ public partial class Game1 : Game
         foreach (var o in Data.Objects)
         {
             if (o.area != _scene || o.pos == null || o.pos.Length < 2) continue;
+            if (!StageObj(o)) continue;
             var c = new Vector2(o.pos[0] * T + T * 0.5f, o.pos[1] * T + T * 0.5f);
             float d = Vector2.Distance(_heroPos, c);
             if (d < bd) { bd = d; best = o; }
@@ -1229,7 +1252,9 @@ public partial class Game1 : Game
         PixelFont.Draw(_sb, head, (VW - PixelFont.Measure(head)) / 2, 52, col);
         _sb.Draw(_px, new Rectangle(120, 76, VW - 240, 1), new Color(120, 104, 76));
 
-        string[] body = ok
+        string[] body = _stage == 2
+            ? (ok ? Case2.Truth : Case2.Wrong)
+            : ok
             ? new[]
             {
                 "霍尔曼是外乡来的码头管事，待人客气，说话留三分。",
@@ -1256,9 +1281,11 @@ public partial class Game1 : Game
                 PixelFont.Draw(_sb, line, 120, by, new Color(206, 198, 182));
             by += 20;
         }
-        string tail = ok ? "汤姆还在码头。他儿子在船上。" : "再翻一遍案卷";
+        string tail = _stage == 2
+            ? (ok ? "【第二关占位】机房外天快亮了。" : "再翻一遍案卷")
+            : (ok ? "汤姆还在码头。他儿子在船上。" : "再翻一遍案卷");
         PixelFont.Draw(_sb, tail, (VW - PixelFont.Measure(tail)) / 2, 300, new Color(150, 138, 114));
-        PixelFont.Draw(_sb, ok ? "Enter 去码头" : "Enter 继续", VW - 110, 314, new Color(120, 112, 98));
+        PixelFont.Draw(_sb, ok ? (_stage == 2 ? "Enter 走到天亮" : "Enter 去码头") : "Enter 继续", VW - 110, 314, new Color(120, 112, 98));
     }
 
     Color GroundShadow(Vector2 world)
@@ -1325,7 +1352,7 @@ public partial class Game1 : Game
     void DrawTalk()
     {
         var n = _talkNpc;
-        var ts = n.topics ?? new List<Topic>();
+        var ts = (n.topics ?? new List<Topic>()).FindAll(StageTopic);
         int h = 176, x = 24, w = 592, y = 306 - h;
         int tx = x + 156, tw2 = 592 - 156 - 14;
         var say = PixelFont.Wrap(n.say, tw2);
@@ -1391,14 +1418,14 @@ public partial class Game1 : Game
     {
         if (!PixelFont.Ready) return;
         if (_cutKey != null) { DrawCut(); return; }
-        if (_showEnding) { DrawEnding(); return; }
+        if (_showEnding) { _bubbleText = null; DrawEnding(); return; }
 
         string title = SceneTitle();
         int tw = PixelFont.Measure(title);
         _sb.Draw(_px, new Rectangle(8, 8, tw + 12, 20), new Color(0, 0, 0, (int)(150 * 0.75f)));
         PixelFont.Draw(_sb, title, 14, 11, new Color(246, 238, 222));
 
-        string sub = "第一夜 · 22:40";
+        string sub = _stage == 2 ? Case2.Time : "第一夜 · 22:40";
         int sw = PixelFont.Measure(sub);
         _sb.Draw(_px, new Rectangle(8, 28, sw + 12, 18), new Color(0, 0, 0, 110));
         PixelFont.Draw(_sb, sub, 14, 30, new Color(206, 186, 140));
@@ -1458,7 +1485,7 @@ public partial class Game1 : Game
             string hint = near != null ? HintText($"空格 问 {near}")
                 : Stage switch
                 {
-                    0 => HintText("先看遗体 · 空格 看"),
+                    0 => HintText(_stage == 2 ? "先看现场 · 空格 看" : "先看遗体 · 空格 看"),
                     1 => "用 R/C/Q/G 拿关键证物",
                     2 => "找人问话 · 对质满 4 条",
                     _ => HintText("J 案卷 · Enter 交卷")
@@ -1583,6 +1610,7 @@ public partial class Game1 : Game
         foreach (var o in Data.Objects)
         {
             if (o.area != _map.Name) continue;
+            if (!StageObj(o)) continue;
             if (o.pos == null || o.pos.Length < 2) continue;
             var tex = Px.Get(Px.Objs, ObjKind(o.kind)) ?? Px.Get(Px.Props, o.kind);
             if (tex == null)
