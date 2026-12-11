@@ -10,6 +10,7 @@ public partial class Game1
     Vector2 _revealPos;
     int _revealW;
     float _shake;
+    Vector2 _revealPush;
 
     int RevealWeight() => Math.Clamp(KeyCount, 1, 3);
 
@@ -21,6 +22,12 @@ public partial class Game1
         _revealT = _revealDur;
         _revealPos = worldPos;
         _shake = weight >= 3 ? 4.5f : 0f;
+        // 镜头往证物推一下：以屏幕中心为基准，最多 34px
+        var center = _cam + new Vector2(VW * 0.5f, VH * 0.5f);
+        var push = (worldPos - center) * 0.35f;
+        if (push.Length() > 34f) push = Vector2.Normalize(push) * 34f;
+        _revealPush = push;
+        Sfx.Play(weight >= 3 ? "mark_deep" : "mark_soft", weight >= 3 ? 0.75f : 0.6f);
     }
 
     void UpdateReveal(float dt)

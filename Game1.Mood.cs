@@ -12,20 +12,21 @@ public partial class Game1
         float lf = LightFactor;
         var t = (float)_tt;
 
-        // 1) 烟囱：一簇一簇往上，横向被风推开；顶部会超出画面，靠近屋顶时才看得见
+        // 1) 烟囱：风从西边来，烟贴着屋顶往东飘；竖直往上会出画，所以只抬一点点
         foreach (var (px, py) in Chimneys)
         {
-            int bx = px * T - cx + 16, by = py * T - cy + 44;
-            for (int i = 0; i < 11; i++)
+            int bx = px * T - cx + 18, by = py * T - cy + 34;
+            for (int i = 0; i < 13; i++)
             {
-                float q = (t * 0.24f + i * 0.225f + px * 0.09f) % 1f;
-                int yy = by - (int)(q * 58);
-                int drift = (int)(MathF.Sin(q * 1.9f + px * 0.7f) * 14 * q) - 5;
-                int al = (int)(44 * (1 - q * 0.8f) * (0.42f + 0.58f * lf));
-                int w = 7 + (int)(q * 15), h = 5 + (int)(q * 8);
-                _sb.Draw(_px, new Rectangle(bx + drift, yy, w, h), new Color(150, 150, 146, al));
-                _sb.Draw(_px, new Rectangle(bx + drift + 3, yy - 3, Math.Max(4, w - 6), Math.Max(3, h - 4)),
-                    new Color(170, 170, 164, Math.Max(0, al - 14)));
+                float q = (t * 0.20f + i * 0.077f + px * 0.05f) % 1f;
+                int xx = bx + (int)(q * 78);
+                int yy = by - (int)(q * 15) + (int)(MathF.Sin(q * 3.1f + px) * 2);
+                float prof = MathF.Sin(q * 3.14159f);                  // 两头淡、中段浓
+                int al = (int)(94 * prof * (0.45f + 0.55f * lf));
+                int w = 5 + (int)(q * 16), h = 4 + (int)(q * 10);
+                _sb.Draw(_px, new Rectangle(xx, yy, w, h), new Color(158, 158, 152, al));
+                _sb.Draw(_px, new Rectangle(xx + 2, yy - 2, Math.Max(3, w - 5), Math.Max(2, h - 3)),
+                    new Color(178, 178, 170, Math.Max(0, al - 14)));
             }
         }
 

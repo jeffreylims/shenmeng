@@ -385,6 +385,36 @@ public partial class Game1
         Chk("定格 · 一秒后自动收掉", _revealT <= 0f && _shake <= 0f);
         Chk("定格 · 取证权重跟关键证物数走", RevealWeight() >= 1 && RevealWeight() <= 3);
 
+        // 22) v28b 巡逻 · 侧烟 · 推镜 · 音效
+        EnterScene("village", 44, 21);
+        InitPatrol();
+        bool endsOk = true;
+        foreach (var id in PatrolEnd.Keys)
+        {
+            var end = PatrolEnd[id];
+            var home = _npcHome[id];
+            var far = new Vector2(end.x * T + 16, end.y * T + 30);
+            if ((far - home).Length() < 8f) endsOk = false;
+            if (Blocked(far)) endsOk = false;
+        }
+        Chk("巡逻 · 六个 NPC 都有能站的第二站", endsOk);
+        Vector2 Find(string id) { foreach (var (n, p) in _npcs) if (n == id) return p; return Vector2.Zero; }
+        var before = Find("cole");
+        for (int i = 0; i < 600; i++) UpdateNpcPatrol(1f / 60f);
+        var after = Find("cole");
+        Chk($"巡逻 · 十秒内确实挪了位置（{MathF.Round(before.X)}→{MathF.Round(after.X)}）",
+            MathF.Abs(after.X - before.X) + MathF.Abs(after.Y - before.Y) > 8f);
+
+        Chk("烟囱 · 三根都压在同一条屋脊线上", Chimneys.Length == 3 && Chimneys[0].y == 17 && Chimneys[1].y == 17 && Chimneys[2].y == 17);
+        Chk("音效 · 定格用两条 wav 已入库",
+            File.Exists("assets/audio/mark_soft.wav") && File.Exists("assets/audio/mark_deep.wav"));
+
+        BeginReveal(new Vector2(900, 100), 3);
+        Chk($"推镜 · 朝证物方向推（{_revealPush.X:0}x{_revealPush.Y:0}）",
+            _revealPush.Length() > 10f && _revealPush.Length() <= 34.01f);
+        for (int i = 0; i < 120; i++) UpdateReveal(1f / 60f);
+        Chk("推镜 · 收掉后自动归位", _revealT <= 0f);
+
         try { File.Delete(SavePath); } catch { }
         Console.WriteLine(fail == 0 ? "FAILS:0" : $"FAILS:{fail}");
         return fail;

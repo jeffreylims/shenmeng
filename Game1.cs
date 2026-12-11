@@ -644,15 +644,7 @@ public partial class Game1 : Game
             }
         }
 
-        // NPC 待机：小范围踱步，不钉死
-        for (int i = 0; i < _npcs.Count; i++)
-        {
-            var (id, pos) = _npcs[i];
-            var home = _npcHome[id];
-            float ph = i * 1.9f;
-            float drift = MathF.Sin((float)_tt * 0.55f + ph) * 9f;
-            _npcs[i] = (id, home + new Vector2(MathF.Round(drift), 0f));
-        }
+        UpdateNpcPatrol((float)dt);
 
         _cam = Vector2.Lerp(_cam, CamTarget(), Math.Min(1f, (float)dt * 12f));
         _cam = new Vector2(MathF.Round(_cam.X), MathF.Round(_cam.Y));
@@ -796,6 +788,14 @@ public partial class Game1 : Game
         GraphicsDevice.SetRenderTarget(_rt);
         GraphicsDevice.Clear(new Color(10, 12, 16));
 
+        var camSave = _cam;
+        if (_revealT > 0)
+        {
+            float k = MathF.Sin(MathF.Min(1f, (1f - _revealT / _revealDur) * 3.2f) * MathF.PI * 0.5f)
+                    * (1f - MathF.Pow(1f - _revealT / _revealDur, 2f));
+            _cam += _revealPush * k;
+        }
+
         _sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp, null, null, null, Matrix.Identity);
         DrawWorld();
         DrawLights();
@@ -815,6 +815,7 @@ public partial class Game1 : Game
             DrawAwake();
         }
         _sb.End();
+        _cam = camSave;
 
         GraphicsDevice.SetRenderTarget(null);
         GraphicsDevice.Clear(Color.Black);
@@ -1519,7 +1520,7 @@ public partial class Game1 : Game
         }
     }
 
-    static readonly (int x, int y)[] Chimneys = { (37, 13), (49, 13), (61, 13) };
+    static readonly (int x, int y)[] Chimneys = { (36, 17), (48, 17), (60, 17) };
 
     void DrawWorld()
     {
@@ -1711,10 +1712,16 @@ public partial class Game1 : Game
         };
         foreach (var n in _npcs)
         {
-            var f = _heroPos - n.pos;
-            f = f.Length() < 260f ? f : new Vector2(0, 1);
-            int breathe = (int)MathF.Round(MathF.Sin((float)_tt * 1.6f + n.id.Length * 0.7f));
-            list.Add((n.pos.Y, n.id, n.pos - new Vector2(0, breathe), false, 0, f));
+            bool moving = _npcMove.TryGetValue(n.id, out var mv2) && mv2;
+            Vector2 face;
+            if (moving && _npcDir.TryGetValue(n.id, out var dir0)) face = dir0;
+            else
+            {
+                face = _heroPos - n.pos;
+                if (face.Length() >= 260f) face = new Vector2(0, 1);
+            }
+            int breathe = moving ? 0 : (int)MathF.Round(MathF.Sin((float)_tt * 1.6f + n.id.Length * 0.7f));
+            list.Add((n.pos.Y, n.id, n.pos - new Vector2(0, breathe), moving, moving ? _tt * 3.0 : 0, face));
         }
         list.Sort((a, b) => a.y.CompareTo(b.y));
 
