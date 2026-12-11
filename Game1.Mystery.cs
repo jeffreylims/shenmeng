@@ -77,17 +77,6 @@ public partial class Game1
         Sfx.Play("wake", 1f);
     }
 
-    /// <summary>第二关骨架收尾：这一夜重来（占位，正式版接第三层）。</summary>
-    void Case2Restart()
-    {
-        _evidence.Clear(); _clues.Clear(); _clueMark.Clear(); _clueOwner.Clear(); _confronted.Clear();
-        _caseSel = 0; for (int i = 0; i < _susState.Length; i++) _susState[i] = 0; _press = 0;
-        _verdict = 0; _choice = -1; _choiceOpen = false;
-        _showEnding = false; _showCase = false; _bubbleText = null;
-        _layerToast = "第二关占位 · 这一夜还没醒"; _layerToastT = 3.5f;
-        EnterScene(Case2.Scene, 9, 9);
-    }
-
     /// <summary>下一层梦：物证、足迹、标记留着；只把漂移与伪线索重置。</summary>
     void NextLayer(string why)
     {
@@ -110,9 +99,7 @@ public partial class Game1
     }
 
     /// <summary>把"心疾发作"挂到谁身上都说不通，理由各不相同。</summary>
-    string link_fake(string person) => _stage == 2
-        ? $"{person} 站不住这条：值班簿只改了一行，靴印只有上去的，没有下来的。"
-        : person switch
+    string link_fake(string person) => person switch
     {
         "汤姆" => "汤姆 站不住这条：他整夜在海边等到 22:05，船是撞礁沉的，不是人自己倒下的。",
         "科尔" => "科尔 站不住这条：他说奥斯走时表还在腕上，表却停在 21:40 的桌上。",

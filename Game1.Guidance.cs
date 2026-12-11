@@ -15,11 +15,8 @@ public partial class Game1
     int _driftSeed = 1;
     readonly HashSet<string> _visitedScene = new();
 
-    static readonly string[] KeyEv1 = { "EV_WICK", "EV_PILL", "EV_WINDOW" };
-    static readonly string[] KeyName1 = { "灯芯", "药瓶", "窗栓" };
-    string[] KeyEv => _stage == 2 ? Case2.KeyEv : KeyEv1;
-    string[] KeyName => _stage == 2 ? Case2.KeyName : KeyName1;
-    string BodyEv => _stage == 2 ? "EV_BODY2" : "EV_BODY";
+    static readonly string[] KeyEv = { "EV_WICK", "EV_PILL", "EV_WINDOW" };
+    static readonly string[] KeyName = { "灯芯", "药瓶", "窗栓" };
 
     int KeyCount => KeyEv.Count(e => _evidence.Contains(e));
     string KeyMissing()
@@ -29,11 +26,9 @@ public partial class Game1
         return miss.Count == 0 ? "" : "缺 " + string.Join(" · ", miss);
     }
 
-    int Stage => !_evidence.Contains(BodyEv) ? 0 : KeyCount < 3 ? 1 : PressCount < 4 ? 2 : 3;
+    int Stage => !_evidence.Contains("EV_BODY") ? 0 : KeyCount < 3 ? 1 : PressCount < 4 ? 2 : 3;
 
-    static readonly string[] StageName1 = { "看遗体", "凑三件关键证物", "对质镇上的人", "案卷交卷" };
-    static readonly string[] StageName2 = { "看现场", "凑三件关键证物", "对质在场的人", "案卷交卷" };
-    string[] StageName => _stage == 2 ? StageName2 : StageName1;
+    static readonly string[] StageName = { "看遗体", "凑三件关键证物", "对质镇上的人", "案卷交卷" };
 
     void StartBriefing()
     {
@@ -56,13 +51,11 @@ public partial class Game1
         _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(4, 6, 10, (int)(150 * a)));
         _sb.Draw(_px, new Rectangle(x, y, w, h), new Color(22, 20, 16, (int)(245 * a)));
         _sb.Draw(_px, new Rectangle(x, y, w, 2), new Color(198, 162, 96, (int)(235 * a)));
-        string bTitle = _stage == 2 ? Case2.Title : "接 案 · 灰 角 灯";
-        string bTime = _stage == 2 ? Case2.Time : "第一夜 · 22:40";
-        PixelFont.Draw(_sb, bTitle, x + 16, y + 10, new Color(238, 220, 180) * a);
-        PixelFont.Draw(_sb, bTime, x + w - 16 - PixelFont.Measure(bTime), y + 10,
+        PixelFont.Draw(_sb, "接 案 · 灰 角 灯", x + 16, y + 10, new Color(238, 220, 180) * a);
+        PixelFont.Draw(_sb, "第一夜 · 22:40", x + w - 16 - PixelFont.Measure("第一夜 · 22:40"), y + 10,
             new Color(150, 138, 114) * a);
 
-        string[] rows = _stage == 2 ? Case2.Brief : new[]
+        string[] rows =
         {
             "死者：奥斯，灯塔看守人。地点：灯塔值班室。",
             "镇上的说法：心疾发作，人自己倒下的。",
@@ -76,8 +69,8 @@ public partial class Game1
             ry += 24;
         }
         _sb.Draw(_px, new Rectangle(x + 16, ry + 6, w - 32, 1), new Color(90, 80, 62, (int)(200 * a)));
-        string bTail = _stage == 2 ? Case2.BriefTail : "进门先看遗体。值夜室在村口东边，灯塔脚下。";
-        PixelFont.Draw(_sb, bTail, x + 16, ry + 16, new Color(196, 178, 146) * a);
+        PixelFont.Draw(_sb, "进门先看遗体。值夜室在村口东边，灯塔脚下。", x + 16, ry + 16,
+            new Color(196, 178, 146) * a);
         string tip = "空格 接案 · 方向键也能直接走";
         PixelFont.Draw(_sb, tip, x + w - 16 - PixelFont.Measure(tip), y + h - 24,
             new Color(226, 196, 132) * a);
@@ -157,7 +150,6 @@ public partial class Game1
 
     (Vector2 pos, string label)? GuideTarget()
     {
-        if (_stage == 2) return null;
         switch (Stage)
         {
             case 0:
@@ -226,7 +218,6 @@ public partial class Game1
     /// <summary>漂移痕迹：同一处画三份错开的影子，越偏离越说明有人停在这儿。</summary>
     void DriftTutorial()
     {
-        if (_stage == 2) return;      // 第二关骨架没有漂移路线
         foreach (var s in DreamRoute.Spots)
         {
             if (s.Scene != _scene) continue;

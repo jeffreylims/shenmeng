@@ -371,38 +371,6 @@ public partial class Game1
         int fr = FootRow(ptex, "player", 0, 0);
         Chk($"接地 · 玩家站立帧脚底实测行 {fr}", fr >= 58 && fr <= 63);
 
-        // 20) v28 第二关骨架：数据/分派/证据链都在位
-        int c2Missing = 0;
-        foreach (var ev in Case2.KeyEv)
-            if (!Data.Objects.Any(o => o.ev == ev && o.area == Case2.Scene && o.stage == 2)) c2Missing++;
-        Chk($"第二关 · 三件关键证物在侧（缺 {c2Missing}）", c2Missing == 0);
-        Chk("第二关 · 现场物件 EV_BODY2 在侧",
-            Data.Objects.Any(o => o.ev == "EV_BODY2" && o.stage == 2));
-        Chk("第二关 · 凶手与嫌疑人对得上", Case2.Suspects.Contains(Case2.Answer));
-        Chk("第二关 · 三件证物与时间轴四条对得上",
-            Case2.TlNeed.Contains("EV_LOG") && Case2.TlNeed.Contains("EV_WICK2") && Case2.TlNeed.Contains("EV_BOOT"));
-        int leak = 0;
-        foreach (var o in Data.Objects) if (o.area == Case2.Scene && o.ev == "EV_WICK") leak++;
-        Chk($"第二关 · 第一关灯芯物件已按 stage 隔离（残留 {leak} 条待过滤）", leak == 1);
-        int press2 = 0;
-        foreach (var n in new[] { "ned", "cole", "betty", "kayla", "tom" })
-            if (Data.Npcs.Any(x => x.id == n && (x.topics ?? new List<Topic>()).Any(t => t.stage == 2 && (t.k == "press" || t.k == "press2")))) press2++;
-        Chk($"第二关 · 五名嫌疑人各有一条可对质话题（缺 {5 - press2}）", press2 == 5);
-        int stageKeep = _stage;
-        _stage = 2;
-        Chk("第二关 · StageObj 放行第二关物件、挡住第一关物件",
-            StageObj(Data.Objects.First(o => o.id == "log_book")) &&
-            !StageObj(Data.Objects.First(o => o.id == "wickcut")));
-        Chk("第二关 · StageTopic 只放行 stage:2 话题",
-            Data.Npcs.First(n => n.id == "ned").topics.FindAll(StageTopic)
-                .All(t => t.stage == 2) &&
-            Data.Npcs.First(n => n.id == "ned").topics.FindAll(StageTopic)
-                .Any(t => t.k == "press"));
-        Chk("第二关 · 嫌疑人表按 stage 切到第二关", Suspects.Length == 5 && Suspects[0] == Case2.Suspects[0]);
-        _stage = stageKeep;
-        Chk("第二关 · 简报与真相文案已就位（占位）",
-            Case2.Brief.Length == 3 && Case2.Truth.Length > 3 && Case2.OutcomeTell.Length > 2 && Case2.OutcomeHide.Length > 2);
-
         try { File.Delete(SavePath); } catch { }
         Console.WriteLine(fail == 0 ? "FAILS:0" : $"FAILS:{fail}");
         return fail;

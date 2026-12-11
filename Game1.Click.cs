@@ -67,7 +67,6 @@ public partial class Game1
         }
         foreach (var o in Data.Objects)
         {
-            if (o.area != _map.Name || !StageObj(o)) continue;
             if (o.pos == null || o.pos.Length < 2) continue;
             var wp = new Vector2(o.pos[0] * T + T * 0.5f, o.pos[1] * T + T * 0.9f);
             if (Vector2.Distance(world, wp) < 26f)
