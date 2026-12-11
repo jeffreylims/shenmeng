@@ -371,6 +371,20 @@ public partial class Game1
         int fr = FootRow(ptex, "player", 0, 0);
         Chk($"接地 · 玩家站立帧脚底实测行 {fr}", fr >= 58 && fr <= 63);
 
+        // 21) v28 第一关手感：证物定格的三档轻重
+        var rp = new Vector2(300, 300);
+        BeginReveal(rp, 1);
+        float d1 = _revealDur;
+        BeginReveal(rp, 2);
+        float d2 = _revealDur;
+        BeginReveal(rp, 3);
+        float d3 = _revealDur;
+        Chk($"定格 · 三档时长递增（{d1:0.00}/{d2:0.00}/{d3:0.00}）", d1 < d2 && d2 < d3);
+        Chk("定格 · 只有最重一档震屏", _shake > 0f && d3 > 1.0f);
+        for (int i = 0; i < 120; i++) UpdateReveal(1f / 60f);
+        Chk("定格 · 一秒后自动收掉", _revealT <= 0f && _shake <= 0f);
+        Chk("定格 · 取证权重跟关键证物数走", RevealWeight() >= 1 && RevealWeight() <= 3);
+
         try { File.Delete(SavePath); } catch { }
         Console.WriteLine(fail == 0 ? "FAILS:0" : $"FAILS:{fail}");
         return fail;

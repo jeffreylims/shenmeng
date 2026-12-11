@@ -16,7 +16,7 @@ public static class Program
         bool noNarr = false, doSave = false;
         string confront = null, ending = null, ability = null;
         int stable = -1;
-        bool selftest = false, caseEmpty = false, brief = false, dreamMap = false, demoCycle = false, demoChoice = false, demoRecord = false, demoTouch = false;
+        bool selftest = false, caseEmpty = false, brief = false, dreamMap = false, demoCycle = false, demoChoice = false, demoRecord = false, demoTouch = false, demoLook = false;
         string demoOutcome = null, demoCut = null;
         for (int i = 0; i < args.Length; i++)
         {
@@ -43,6 +43,7 @@ public static class Program
             else if (args[i] == "--cut" && i + 1 < args.Length) demoCut = args[++i];
             else if (args[i] == "--record") demoRecord = true;
             else if (args[i] == "--touch") demoTouch = true;
+            else if (args[i] == "--look") demoLook = true;
         }
         if (selftest)
         {
@@ -50,7 +51,7 @@ public static class Program
             g.Run();
             return;
         }
-        using var game = new Game1(shot, frames, scene, talk, caseFile, at, walk, noNarr, doSave, confront, ending, ability, stable, false, caseEmpty, brief, dreamMap, demoCycle, demoChoice, demoOutcome, demoCut, demoRecord, demoTouch);
+        using var game = new Game1(shot, frames, scene, talk, caseFile, at, walk, noNarr, doSave, confront, ending, ability, stable, false, caseEmpty, brief, dreamMap, demoCycle, demoChoice, demoOutcome, demoCut, demoRecord, demoTouch, demoLook);
         game.Run();
     }
 }

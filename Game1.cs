@@ -80,11 +80,13 @@ public partial class Game1 : Game
     readonly string _demoOutcome, _demoCut;
     readonly bool _demoRecord;
     string _at;
+    readonly bool _demoLook;
     Vector2 _walkDir = Vector2.Zero;
     public Game1(string shotPath = null, int shotFrames = 0, string startScene = "village", bool demoTalk = false,
         bool demoCase = false, string at = null, string walk = null, bool noNarr = false, bool doSave = false, string demoConfront = null, string demoEnding = null,
-        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false, bool demoTouch = false)
+        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false, bool demoTouch = false, bool demoLook = false)
     {
+        _demoLook = demoLook;
         _demoBrief = demoBrief;
         _demoMap = demoMap;
         _demoCycle = demoCycle;
@@ -174,6 +176,7 @@ public partial class Game1 : Game
         _tint = _scene == "island" ? new Color(172, 178, 196)
             : _map.IsRoom ? new Color(216, 220, 226) : Night;
         _cam = CamTarget();
+        if (_demoLook) TryInteract();
         if (_shotPath == null && !_doSave && !_selftest)
         {
             if (!LoadGame())
@@ -339,6 +342,7 @@ public partial class Game1 : Game
     {
         double dt = gt.ElapsedGameTime.TotalSeconds;
         _tt += dt;
+        UpdateReveal((float)dt);
         _anim += dt;
         if (_narrT > 0) _narrT -= dt;
 
@@ -707,8 +711,13 @@ public partial class Game1 : Game
                 var tex = Px.Get(Px.Fx, warm ? "light_warm" : "light_cold");
                 if (tex == null) continue;
                 int d = (int)(r * 2);
+                // 灯也会喘气：每盏灯自己的相位，少数窗偶尔暗一下
+                float ph = p.X * 0.031f + p.Y * 0.057f;
+                float fk = 0.80f + 0.20f * MathF.Sin((float)_tt * 1.05f + ph);
+                int hz = (int)((p.X + p.Y) * 0.1f) % 11;
+                if (hz == 0) fk *= 0.52f + 0.48f * MathF.Abs(MathF.Sin((float)_tt * 2.7f + ph));
                 _sb.Draw(tex, new Rectangle((int)(p.X - _cam.X - r), (int)(p.Y - _cam.Y - r), d, d),
-                    (warm ? new Color(252, 210, 170) : new Color(150, 182, 218)) * (0.38f + 0.28f * lf));
+                    (warm ? new Color(252, 210, 170) : new Color(150, 182, 218)) * (0.38f + 0.28f * lf) * fk);
             }
             // 环境不再整屏加暖黄，改成压一层冷灰，暖只留在灯池里
             _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(24, 30, 40, 150));
@@ -792,6 +801,7 @@ public partial class Game1 : Game
         DrawLights();
         DrawFirstSight();
         DrawAbilityFx();
+        DrawRevealFx();
         DrawHud();
         DrawTouch();
         if (!IsActive) DrawFocusHint();
@@ -814,7 +824,9 @@ public partial class Game1 : Game
         int dx = (pp.BackBufferWidth - dw) / 2;
         int dy = (pp.BackBufferHeight - dh) / 2;
         _sb.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
-        _sb.Draw(_rt, new Rectangle(dx, dy, dw, dh), Color.White);
+        int shx = _shake > 0 ? (int)(MathF.Sin((float)_tt * 92f) * _shake) * sc / 2 : 0;
+        int shy = _shake > 0 ? (int)(MathF.Cos((float)_tt * 77f) * _shake) * sc / 2 : 0;
+        _sb.Draw(_rt, new Rectangle(dx + shx, dy + shy, dw, dh), Color.White);
         _sb.End();
 
         if (_shotPath != null)
@@ -931,6 +943,8 @@ public partial class Game1 : Game
             if (fresh)
             {
                 _evidence.Add(obj.ev);
+                BeginReveal(new Vector2(obj.pos[0] * T + T * 0.5f, obj.pos[1] * T + T * 0.6f),
+                            RevealWeight());
                 Sfx.Play("evidence", 0.8f);
                 _clues.Add(obj.name + "｜" + obj.view);
                 _clueEv.Add(obj.ev);
@@ -1766,6 +1780,7 @@ public partial class Game1 : Game
         for (; gi < fg.Count; gi++)
             Foreground.Draw(_sb, _px, fg[gi], cx, cy, _tint);
 
+        DrawVillageMood(cx, cy, x0, y0, x1, y1);
         DrawDrift();
     }
 }
