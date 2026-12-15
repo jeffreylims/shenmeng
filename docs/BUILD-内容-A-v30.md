@@ -72,8 +72,8 @@
 ```
 cd 深梦物语
 DOTNET_ROOT=/home/user/.dotnet PATH=/home/user/.dotnet:$PATH dotnet build -c Release        → 0 error
-xvfb-run -a -s "-screen 0 1280x720x24" dotnet bin/Release/net8.0/深梦物语.dll --selftest    → 170 PASS, FAILS:0
-python3 tools/lint_art.py                                                                   → 139 files, FAILS:0
+xvfb-run -a -s "-screen 0 1280x720x24" dotnet bin/Release/net8.0/深梦物语.dll --selftest    → 168 PASS, FAILS:0
+python3 tools/lint_art.py                                                                   → 140 files, FAILS:0
 ```
 
 新增断言（第 26 节）：七个人都在 / 每人 ≥8 条 / 案情话题都挂证据 / 闲谈 3 条不挂证据 / 私事与改口各一条 / 私事都挂 `IT_*` / 七件东西互不相同 / 改口前置键是 `id|话题` 且话题存在 / 私事默认锁、递错不解锁、递对才开 / 案情没证据也问得出口但不松口 / 有证据才松口 / 改口台词与原文不同 / 七件东西都在场上且落在能站的地上 / 每人三站位置互不相同 / 米拉在酒馆里能自己走不崩 / 三本书都有三行以上、七个人都出现过、都带时点。
