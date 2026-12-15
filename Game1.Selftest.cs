@@ -407,7 +407,8 @@ public partial class Game1
 
         Chk("烟囱 · 三根都压在同一条屋脊线上", Chimneys.Length == 3 && Chimneys[0].y == 17 && Chimneys[1].y == 17 && Chimneys[2].y == 17);
         Chk("音效 · 定格用两条 wav 已入库",
-            File.Exists("assets/audio/mark_soft.wav") && File.Exists("assets/audio/mark_deep.wav"));
+            File.Exists(Path.Combine(RootDir(), "assets/audio/mark_soft.wav"))
+            && File.Exists(Path.Combine(RootDir(), "assets/audio/mark_deep.wav")));
 
         BeginReveal(new Vector2(900, 100), 3);
         Chk($"推镜 · 朝证物方向推（{_revealPush.X:0}x{_revealPush.Y:0}）",
