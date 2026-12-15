@@ -18,37 +18,32 @@ public partial class Game1
         ("灰 角 灯 · 第 一 夜", new[]
         {
             "十二月十二日，夜。",
-            "灰角灯的灯塔熄了四十分钟。",
-            "进港的货船「灰鸥」在防波堤外撞上礁石。",
+            "灯塔熄了四十分钟，货船「灰鸥」撞在礁上。",
             "三个人没能上岸。"
         }),
         ("死 者", new[]
         {
-            "天亮前，值守的人推开了灯塔值班室的门。",
+            "天亮前，值守的人推开了值班室的门。",
             "守夜人奥斯半躺在椅子上，嘴角一层白沫。",
-            "镇上给了说法：心疾，人自己倒下的。",
-            "没有验尸，没有报官。"
+            "镇上说是心疾。没有验尸，没有报官。"
         }),
         ("你", new[]
         {
             "你不是镇上的人。",
-            "你从海上过来，替活人钻进死人的那一夜。",
             "雇你的是奥斯的侄女，凯拉。",
-            "她说叔叔心脏好得很，前一夜还一个人扛了两桶煤油上楼。",
             "她不信这镇上任何人——包括管事霍尔曼。"
         }),
         ("规 矩", new[]
         {
-            "这个梦只有一夜：从二十二点四十，到天亮。",
-            "走得越深，痕迹越清。梦醒了案子没查清，就只能从头再来。",
-            "天亮了还指不出凶手，这一夜就白过。"
+            "这个梦只有一夜：二十二点四十，到天亮。",
+            "醒了案子没查清，就只能从头再来。",
+            "天亮还指不出凶手，这一夜白过。"
         }),
         ("今 晚", new[]
         {
-            "先看遗体——值班室在村口东边，灯塔脚下。",
-            "再找三样对不上的东西：灯芯、药瓶、窗栓。",
-            "梦能力：R 回溯　C 共鸣　Q 扫描　G 重影。",
-            "问人、对质、记进案卷，够了就回案卷交卷。"
+            "先看遗体，再找三样对不上的东西。",
+            "灯芯　　药瓶　　窗栓",
+            "R 回溯　C 共鸣　Q 扫描　G 重影"
         })
     };
 
@@ -88,52 +83,74 @@ public partial class Game1
 
     void DrawPrologue()
     {
+        var (title, lines) = ProPages[_proPage];
         _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(6, 7, 9, 255));
 
-        // 背后压一层没人看的村口远景，让黑屏不至于太空
-        if (Px.MapThumb.TryGetValue("village", out var bg))
+        // 插画：满幅，缓慢推镜 + 横向轻移（ken burns），一页一个方向
+        var art = Px.Get(Px.Fx, "pro_" + (_proPage + 1));
+        if (art != null && art.Height < VH)
+        {
+            // 横条图（村口地图）：按原比例铺满上方，别推镜，别把字挤歪
+            _sb.Draw(art, new Rectangle(0, 0, VW, art.Height), Color.White);
+        }
+        else if (art != null)
+        {
+            float t = Math.Min(_proT, 9f);
+            float zoom = 1.03f + t / 9f * 0.05f;
+            float dir = (_proPage % 2 == 0) ? 1f : -1f;
+            float pan = MathF.Sin(t * 0.5f) * 6f * dir;
+            float iw = VW * zoom, ih = VH * zoom;
+            float ax = (VW - iw) * 0.5f + pan;
+            float ay = (VH - ih) * 0.5f - 3f;
+            _sb.Draw(art, new Rectangle((int)ax, (int)ay, (int)iw, (int)ih), Color.White);
+        }
+        else if (Px.MapThumb.TryGetValue("village", out var bg))
         {
             _sb.Draw(bg, new Rectangle(-40, -30, VW + 80, VH + 60), Color.White * 0.30f);
-            _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(6, 7, 9, 190));
-        }
-        // 上下压暗，把字托出来
-        for (int i = 0; i < 60; i++)
-        {
-            int a = (int)(150 * (1f - i / 60f));
-            _sb.Draw(_px, new Rectangle(0, i, VW, 1), new Color(4, 5, 7, a));
-            _sb.Draw(_px, new Rectangle(0, VH - 1 - i, VW, 1), new Color(4, 5, 7, a));
         }
 
-        var (title, lines) = ProPages[_proPage];
-        int x = 66, w = 508;
-        PixelFont.Draw(_sb, title, x, 74, new Color(238, 216, 168));
-        _sb.Draw(_px, new Rectangle(x, 92, 42, 2), new Color(198, 162, 96));
-        _sb.Draw(_px, new Rectangle(x + 44, 92, w - 46, 1), new Color(70, 62, 48));
+        // 顶部与底部各留一点压边，画面别硬顶着屏幕边
+        for (int i = 0; i < 24; i++)
+            _sb.Draw(_px, new Rectangle(0, i, VW, 1), new Color(4, 5, 8, (int)(66 * (1f - i / 24f))));
+        for (int i = 0; i < 30; i++)
+            _sb.Draw(_px, new Rectangle(0, VH - 1 - i, VW, 1), new Color(4, 5, 8, (int)(90 * (1f - i / 30f))));
+
+        // 字幕卡：压得住字，又不把画挡死
+        var panel = new Rectangle(28, 238, 584, 106);
+        _sb.Draw(_px, panel, new Color(7, 9, 12, 168));
+        _sb.Draw(_px, new Rectangle(panel.X, panel.Y, panel.Width, 1), new Color(126, 108, 78, 130));
+        _sb.Draw(_px, new Rectangle(panel.X, panel.Bottom - 1, panel.Width, 1), new Color(126, 108, 78, 70));
+        _sb.Draw(_px, new Rectangle(panel.X, panel.Y, 1, panel.Height), new Color(126, 108, 78, 70));
+        _sb.Draw(_px, new Rectangle(panel.Right - 1, panel.Y, 1, panel.Height), new Color(126, 108, 78, 70));
+
+        int x = panel.X + 16, w = panel.Width - 32;
+        PixelFont.Draw(_sb, title, x, panel.Y + 8, new Color(242, 220, 172));
+        _sb.Draw(_px, new Rectangle(x, panel.Y + 26, 30, 2), new Color(202, 166, 98));
+        _sb.Draw(_px, new Rectangle(x + 32, panel.Y + 26, w - 32, 1), new Color(70, 62, 48));
 
         // 逐字出：读得慢一点，才像有人在讲
         int budget = (int)(_proT * ProSpeed);
-        int cy = 112;
+        int cy = panel.Y + 36;
         foreach (var raw in lines)
         {
-            var parts = PixelFont.Wrap(raw, w);
-            foreach (var p in parts)
+            foreach (var p in PixelFont.Wrap(raw, w))
             {
-                if (budget <= 0) { cy += 18; continue; }
+                if (budget <= 0) { cy += 17; continue; }
                 int take = Math.Min(p.Length, budget);
                 budget -= p.Length;
-                PixelFont.Draw(_sb, p.Substring(0, take), x, cy, new Color(228, 222, 206));
-                cy += 18;
+                PixelFont.Draw(_sb, p.Substring(0, take), x, cy, new Color(234, 230, 216));
+                cy += 17;
             }
-            cy += 4;
+            cy += 3;
         }
 
         // 页码点
         for (int i = 0; i < ProPages.Length; i++)
         {
-            var c = i == _proPage ? new Color(226, 196, 132) : new Color(70, 66, 58);
-            _sb.Draw(_px, new Rectangle(x + i * 10, VH - 34, i == _proPage ? 6 : 4, 4), c);
+            var c = i == _proPage ? new Color(230, 200, 136) : new Color(76, 72, 62);
+            _sb.Draw(_px, new Rectangle(x + i * 11, panel.Bottom - 12, i == _proPage ? 7 : 4, 4), c);
         }
-        string tip = _proPage + 1 < ProPages.Length ? "空格 或 点一下 继续　　Esc 跳过" : "空格 或 点一下 接案　　Esc 跳过";
-        PixelFont.Draw(_sb, tip, x, VH - 52, new Color(146, 138, 120));
+        string tip = _proPage + 1 < ProPages.Length ? "空格 或 点一下 继续　Esc 跳过" : "空格 或 点一下 接案　Esc 跳过";
+        PixelFont.Draw(_sb, tip, panel.Right - 16 - PixelFont.Measure(tip), panel.Bottom - 19, new Color(168, 156, 134));
     }
 }

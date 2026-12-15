@@ -472,6 +472,16 @@ public partial class Game1
         Chk("序章 · 有一页交代雇主是自己人（凯拉）",
             Array.Exists(ProPages, pg => string.Join("", pg.lines).Contains("凯拉")));
 
+        bool hasArt = true;
+        for (int i = 1; i <= ProPages.Length; i++)
+        {
+            var t = Px.Get(Px.Fx, "pro_" + i);
+            if (t == null || t.Width < 320) hasArt = false;
+        }
+        Chk("序章 · 每一页都有插画（pro_1..pro_5）", hasArt);
+        var mapArt = Px.Get(Px.Fx, "pro_5");
+        Chk("序章 · 地图页是横条，不压字幕卡", mapArt != null && mapArt.Height <= 240);
+
         PlayPrologue();
         Chk("序章 · 打开后挡住走路与面板", _prologue && PanelsOpen);
         EndPrologue();
