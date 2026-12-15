@@ -452,6 +452,31 @@ public partial class Game1
         Chk("暂停 · 继续游戏会收回面板", !_paused);
         Chk("暂停 · 三条选项在册（继续 / 存档退出 / 不存档退出）", PauseItems.Length == 3);
 
+        // 24) v28d 序章：进来先说清楚出了什么事
+        Chk($"序章 · 至少五页（{ProPages.Length} 页）", ProPages.Length >= 5);
+        bool fit = true, allText = true;
+        foreach (var (t, lines) in ProPages)
+        {
+            if (t.Length == 0 || lines.Length == 0) allText = false;
+            foreach (var l in lines)
+            {
+                if (l.Length == 0) allText = false;
+                foreach (var seg in PixelFont.Wrap(l, 508))
+                    if (PixelFont.Measure(seg) > 520) fit = false;
+            }
+        }
+        Chk("序章 · 每页都有标题和正文", allText);
+        Chk("序章 · 没有一行超出版心", fit);
+        Chk("序章 · 第一页讲的是灯灭与沉船", ProPages[0].lines[0].Contains("十二月十二日"));
+        Chk("序章 · 有一页交代雇主是自己人（凯拉）",
+            Array.Exists(ProPages, pg => string.Join("", pg.lines).Contains("凯拉")));
+
+        PlayPrologue();
+        Chk("序章 · 打开后挡住走路与面板", _prologue && PanelsOpen);
+        EndPrologue();
+        Chk("序章 · 读完自动落到接案卡", !_prologue && _briefing);
+        _briefing = false;
+
         try { File.Delete(SavePath); } catch { }
         Console.WriteLine(fail == 0 ? "FAILS:0" : $"FAILS:{fail}");
         return fail;

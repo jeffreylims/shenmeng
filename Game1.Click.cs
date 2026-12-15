@@ -9,6 +9,7 @@ namespace 深梦物语;
 public partial class Game1
 {
     MouseState _prevMouse;
+    bool _clickedThisFrame;
     Vector2? _moveTo;
     bool _clickWantsInteract;
 
@@ -39,7 +40,7 @@ public partial class Game1
         return foot;
     }
 
-    bool PanelsOpen => _paused || InputFrame.PanelBlocks(_briefing, _cutKey != null, _showCase, _dreamMap,
+    bool PanelsOpen => _paused || _prologue || InputFrame.PanelBlocks(_briefing, _cutKey != null, _showCase, _dreamMap,
         _talkNpc != null, _showEnding, _awake);
 
     /// <summary>鼠标当前落在内部 640×360 的哪儿；窗口外、拿不到鼠标就返回 false。</summary>
@@ -58,12 +59,15 @@ public partial class Game1
 #if __ANDROID__
         return;
 #endif
+        _clickedThisFrame = false;
         MouseState ms;
         try { ms = Mouse.GetState(); } catch { return; }
         bool press = ms.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released;
         _prevMouse = ms;
         if (!press) return;
         if (!IsActive) return;                 // 第一次点击只是把窗口点活
+        _clickedThisFrame = true;
+        if (_prologue) return;                  // 序章只认"翻页"，别顺手给角色设走路目标
         var pp = GraphicsDevice.PresentationParameters;
         var ip = InputFrame.ScreenToInternal(new Vector2(ms.X, ms.Y), pp.BackBufferWidth, pp.BackBufferHeight);
         if (ip.X < 0 || ip.Y < 0 || ip.X > Px.VW || ip.Y > Px.VH) return;

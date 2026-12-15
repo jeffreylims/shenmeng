@@ -82,13 +82,15 @@ public partial class Game1 : Game
     string _at;
     readonly bool _demoLook;
     readonly bool _demoPause;
+    readonly int _demoPro;
     Vector2 _walkDir = Vector2.Zero;
     public Game1(string shotPath = null, int shotFrames = 0, string startScene = "village", bool demoTalk = false,
         bool demoCase = false, string at = null, string walk = null, bool noNarr = false, bool doSave = false, string demoConfront = null, string demoEnding = null,
-        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false, bool demoTouch = false, bool demoLook = false, bool demoPause = false)
+        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false, bool demoTouch = false, bool demoLook = false, bool demoPause = false, int demoPro = 0)
     {
         _demoLook = demoLook;
         _demoPause = demoPause;
+        _demoPro = demoPro;
         _demoBrief = demoBrief;
         _demoMap = demoMap;
         _demoCycle = demoCycle;
@@ -185,7 +187,7 @@ public partial class Game1 : Game
             if (!LoadGame())
             {
                 SeedFakeClue();
-                PlayCut("intro", "briefing");
+                PlayPrologue();
             }
         }
         if (_selftest) SeedFakeClue();
@@ -226,7 +228,13 @@ public partial class Game1 : Game
         if (_demoTalk) TryInteract();
         if (_demoBrief) { SeedFakeClue(); StartBriefing(); _briefT = 1.2f; }
         if (_demoMap) _dreamMap = true;
-        if (_demoCut != null) { PlayCut(_demoCut); _cutT = 0.9f; }
+        if (_demoCut == "prologue")
+        {
+            PlayPrologue();
+            _proPage = Math.Clamp(_demoPro, 0, ProPages.Length - 1);
+            _proT = 99f;
+        }
+        else if (_demoCut != null) { PlayCut(_demoCut); _cutT = 0.9f; }
         if (_demoRecord) { SeedFakeClue(); _showCase = true; _caseFocus = 3; _choice = _startScene == "nofold" ? -1 : 0; }
         if (_demoChoice || _demoOutcome != null)
         {
@@ -356,6 +364,14 @@ public partial class Game1 : Game
         if (!IsActive)
         {
             // 失焦就冻结：不发按键、不挪人，画面上提示点一下窗口
+            _prevKb = kb; _prevGp = gp;
+            base.Update(gt);
+            return;
+        }
+
+        if (_prologue)
+        {
+            UpdatePrologue((float)dt);
             _prevKb = kb; _prevGp = gp;
             base.Update(gt);
             return;
@@ -788,7 +804,7 @@ public partial class Game1 : Game
         if (_paused) DrawPause();
         DrawTouch();
         if (!IsActive) DrawFocusHint();
-        if (_cutKey == null)
+        if (_cutKey == null && !_prologue)
         {
             DrawGuide();
             DrawObjectiveCard();
@@ -880,6 +896,8 @@ public partial class Game1 : Game
                 "island" => "船碎成三段，肋骨插在礁石缝里。\n帆布下面，是他们把三个人摆整齐的地方。",
                 _ => ""
             };
+        if (_scene == "village")
+            return "雾没散，木板路是湿的。\n灯塔在东边立着，没有火。";
         return "你是被海水呛醒的——不，你没醒。\n你站在一片不属于你的沙滩上。";
     }
 
@@ -1392,6 +1410,7 @@ public partial class Game1 : Game
     void DrawHud()
     {
         if (!PixelFont.Ready) return;
+        if (_prologue) { DrawPrologue(); return; }
         if (_cutKey != null) { DrawCut(); return; }
         if (_showEnding) { DrawEnding(); return; }
 
