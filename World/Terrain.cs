@@ -18,6 +18,7 @@ public static class Terrain
         if (c == '~') return true;
         if (c == 'x') return true;
         if (c == 'k') return true;
+        if (c == 'K') return true;   // 后厨门：只存在，不通行
         return false;
     }
 
@@ -36,6 +37,7 @@ public static class Terrain
                 case '.':
                 case '_': return m.Name == "room_engine" ? "floor_stone" : "floor_wood" + h;
                 case 'F': return m.Name == "room_engine" ? "floor_stone" : "floor_wood_dark";
+                case 'K': return "door";   // 后厨那扇门：画出来，但推不开
                 case '#':
                     if (x == 0) return "wall_left";
                     if (x >= m.W - 1) return "wall_right";

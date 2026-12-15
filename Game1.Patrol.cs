@@ -70,6 +70,7 @@ public partial class Game1
 
             var dir = d / dist;
             float step = 26f * dt;
+            _npcDist[id] = (_npcDist.TryGetValue(id, out var dd) ? dd : 0f) + MathF.Min(step, dist);
             _npcs[i] = (id, pos + dir * MathF.Min(step, dist));
             _npcMove[id] = true;
             _npcDir[id] = dir;

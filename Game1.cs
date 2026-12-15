@@ -28,6 +28,8 @@ public partial class Game1 : Game
 
     readonly List<(string id, Vector2 pos)> _npcs = new();
     string _bubbleName = null, _bubbleText = null;
+    readonly HashSet<string> _metNpc = new();
+    bool _firstTalk;
     readonly List<string> _clues = new();
     bool _showCase;
     int _caseSel;
@@ -58,11 +60,15 @@ public partial class Game1 : Game
     InputFrame _in;
     bool _touchMode;
     float _stepAcc;
+    float _walkDist;
+    float _idleT;
+    bool _focusHint;
 
     readonly string _startScene;
     string _scene;
     readonly Dictionary<string, (string scene, int sx, int sy)> _portals = new();
     readonly Dictionary<string, Vector2> _npcHome = new();
+    readonly Dictionary<string, float> _npcDist = new();
     readonly string _shotPath;
     readonly int _shotFrames;
     double _narrT = 6.0;
@@ -309,7 +315,8 @@ public partial class Game1 : Game
             _npcs.Add((id, new Vector2(x, y)));
             _npcHome[id] = new Vector2(x, y);
         }
-        if (!_map.IsRoom)
+        // 只有村口有这六个人；礁石滩和室内不再复制他们（同一个人不跨场景出现）
+        if (_scene == "village")
         {
             Add("holman", 43 * T + 16, 25 * T + 30);   // 广场中央，盯着来往的人
             Add("cole", 36 * T + 16, 22 * T + 30);     // 酒馆门口
@@ -318,9 +325,10 @@ public partial class Game1 : Game
             Add("tom", 25 * T + 16, 53 * T + 30);      // 栈桥，等船
             Add("ned", 15 * T + 16, 47 * T + 30);      // 灯塔栈桥口
         }
-        else if (_scene == "room_tavern") Add("cole", 11 * T, 8 * T);
-        else if (_scene == "room_office") Add("ned", 12 * T, 10 * T);
-        else if (_scene == "room_engine") Add("ned", 4 * T, 9 * T);
+        // v29：酒馆里不再放科尔 —— 同一个人不能在两个场景同时出现。
+        // 店里换成米拉（替科尔看店），她有自己的人和话题，写进 data.json。
+        else if (_scene == "room_tavern") Add("mira", 11 * T + 16, 6 * T + 30);
+        // 内德只留村口栈桥那一处：值班室、机房里不再让他同时出现。
     }
 
     void EnterScene(string name, int sx, int sy)
@@ -337,6 +345,13 @@ public partial class Game1 : Game
         BuildLights();
         _cam = CamTarget();
     }
+
+    /// <summary>
+    /// 相机跟一步。这里不取整：亚像素先攒足，最后画的时候才 Floor 一次。
+    /// 以前 Lerp 之后又 Round，小于 1px 的位移每帧被抹掉，看着就是"帧数不高"。
+    /// </summary>
+    public static Vector2 CamStep(Vector2 cam, Vector2 target, float dt)
+        => cam + (target - cam) * Math.Min(1f, dt * 12f);
 
     Vector2 CamTarget()
     {
@@ -361,13 +376,14 @@ public partial class Game1 : Game
         var gp = GamePad.GetState(PlayerIndex.One);
         _in = InputFrame.Read(kb, _prevKb, gp, _prevGp, TouchPanel.GetState(), _touchMode, _showCase || _dreamMap);
         HandleClick();
-        if (!IsActive)
-        {
-            // 失焦就冻结：不发按键、不挪人，画面上提示点一下窗口
-            _prevKb = kb; _prevGp = gp;
-            base.Update(gt);
-            return;
-        }
+        // v29：不再用 IsActive 一刀切冻结。键盘/鼠标/触屏/手柄只要有一点动静就算在场。
+        // 只有「连着 1.5 秒完全没有输入，这时候又按着方向键」才提示点一下窗口 —— 那多半是焦点丢了。
+        bool anyInput = _in.Any || _in.Move != Vector2.Zero || _clickedThisFrame
+            || kb.GetPressedKeys().Length > 0
+            || gp.ThumbSticks.Left != Vector2.Zero || gp.ThumbSticks.Right != Vector2.Zero
+            || gp.IsButtonDown(Buttons.A) || gp.IsButtonDown(Buttons.B) || gp.IsButtonDown(Buttons.Start);
+        _idleT = anyInput ? 0f : _idleT + (float)dt;
+        _focusHint = !NoFocus && _idleT > 1.5f && _in.Move != Vector2.Zero;
 
         if (_prologue)
         {
@@ -584,26 +600,7 @@ public partial class Game1 : Game
 
         if (_walkDir != Vector2.Zero) mv = _walkDir;
         _walking = mv != Vector2.Zero;
-        if (_walking)
-        {
-            mv.Normalize();
-            _face = MathF.Abs(mv.X) > MathF.Abs(mv.Y)
-                ? new Vector2(MathF.Sign(mv.X), 0)
-                : new Vector2(0, MathF.Sign(mv.Y));
-            _stepAcc += 120f * (float)dt;
-            if (_stepAcc > 26f) { _stepAcc = 0f; Sfx.Play("step", 0.45f); }
-            var np = _heroPos + mv * 120f * (float)dt;
-            if (!Blocked(np)) _heroPos = np;
-            else
-            {
-                // 斜着撞墙时沿单轴滑一下，贴着墙角也能走过去
-                var nx = _heroPos + new Vector2(mv.X, 0) * 120f * (float)dt;
-                var ny = _heroPos + new Vector2(0, mv.Y) * 120f * (float)dt;
-                if (mv.X != 0 && !Blocked(nx)) _heroPos = nx;
-                else if (mv.Y != 0 && !Blocked(ny)) _heroPos = ny;
-                else _moveTo = null;
-            }
-        }
+        if (_walking) StepHero(mv, (float)dt);
 
         // 门：脚底所在格
         int gx = (int)(_heroPos.X / T);
@@ -644,8 +641,8 @@ public partial class Game1 : Game
 
         UpdateNpcPatrol((float)dt);
 
-        _cam = Vector2.Lerp(_cam, CamTarget(), Math.Min(1f, (float)dt * 12f));
-        _cam = new Vector2(MathF.Round(_cam.X), MathF.Round(_cam.Y));
+        // v29：相机只做亚像素累加，_cam 里保留小数；取整只发生在最后 blit 那一处。
+        _cam = CamStep(_cam, CamTarget(), (float)dt);
 
         base.Update(gt);
     }
@@ -760,6 +757,41 @@ public partial class Game1 : Game
         }
     }
 
+    /// <summary>
+    /// 走一步：方向、朝向、脚步、撞墙单轴滑行。键盘、鼠标点击、触屏都调这一个函数，
+    /// 里面不看窗口焦点、不认设备 —— v29 之前"只有鼠标能走"就是因为走路被 IsActive 挡在门外。
+    /// </summary>
+    bool StepHero(Vector2 mv, float dt)
+    {
+        if (mv == Vector2.Zero) return false;
+        mv.Normalize();
+        _face = MathF.Abs(mv.X) > MathF.Abs(mv.Y)
+            ? new Vector2(MathF.Sign(mv.X), 0)
+            : new Vector2(0, MathF.Sign(mv.Y));
+        var before = _heroPos;
+        var np = _heroPos + mv * WalkSpeed * dt;
+        if (!Blocked(np)) _heroPos = np;
+        else
+        {
+            // 斜着撞墙时沿单轴滑一下，贴着墙角也能走过去
+            var nx = _heroPos + new Vector2(mv.X, 0) * WalkSpeed * dt;
+            var ny = _heroPos + new Vector2(0, mv.Y) * WalkSpeed * dt;
+            if (mv.X != 0 && !Blocked(nx)) _heroPos = nx;
+            else if (mv.Y != 0 && !Blocked(ny)) _heroPos = ny;
+            else _moveTo = null;
+        }
+        float moved = Vector2.Distance(before, _heroPos);
+        if (moved <= 0.0001f) return false;
+        _walkDist += moved;                 // 走路帧按走过的距离推进，脚不打滑
+        _stepAcc += moved;
+        if (_stepAcc > 26f) { _stepAcc = 0f; Sfx.Play("step", 0.45f); }
+        return true;
+    }
+
+    const float WalkSpeed = 120f;
+    const float FrameStep = 6f;            // 每走 6px 换一帧
+    public static bool NoFocus;            // --nofocus：远程/无窗管会话里连提示都不要
+
     bool Blocked(Vector2 p)
     {
         var pts = new[]
@@ -803,7 +835,7 @@ public partial class Game1 : Game
         DrawHud();
         if (_paused) DrawPause();
         DrawTouch();
-        if (!IsActive) DrawFocusHint();
+        if (_focusHint) DrawFocusHint();
         if (_cutKey == null && !_prologue)
         {
             DrawGuide();
@@ -977,17 +1009,49 @@ public partial class Game1 : Game
         }
     }
 
+    /// <summary>
+    /// 人身上的两行字，全在场景里出，不占面板：
+    /// 走近了先看见"他在干嘛"（擦杯子/等船/数钱），凑到 24px 才出名字。
+    /// </summary>
+    void DrawNpcLabels(int cx, int cy)
+    {
+        if (!PixelFont.Ready) return;
+        foreach (var n in _npcs)
+        {
+            var def = Data.Npcs.FirstOrDefault(q => q.id == n.id);
+            if (def == null) continue;
+            float d = Vector2.Distance(n.pos, _heroPos);
+            int sx = (int)n.pos.X - cx;
+            int sy = (int)n.pos.Y - cy;
+            if (d < 168f && !string.IsNullOrEmpty(def.doing))
+            {
+                string t = def.doing;
+                int w = PixelFont.Measure(t);
+                _sb.Draw(_px, new Rectangle(sx - w / 2 - 3, sy - 44, w + 6, 13), new Color(6, 8, 9, 130));
+                PixelFont.Draw(_sb, t, sx - w / 2, sy - 43, new Color(186, 178, 158));
+            }
+            if (d < 24f)
+            {
+                string t = def.name;
+                int w = PixelFont.Measure(t);
+                _sb.Draw(_px, new Rectangle(sx - w / 2 - 4, sy - 59, w + 8, 14), new Color(10, 9, 7, 190));
+                PixelFont.Draw(_sb, t, sx - w / 2, sy - 57, new Color(242, 226, 184));
+            }
+        }
+    }
+
     void OpenTalk(string id)
     {
         var def = Data.Npcs.FirstOrDefault(n => n.id == id);
         if (def == null) return;
         _talkNpc = def;
+        _firstTalk = _metNpc.Add(id);   // 只有第一次搭话才在面板上交代一句身份
         _talkSel = 0;
         _talkText = null;
         _bubbleText = null;
         _talkHover = -1;
         try { _wheelPrev = Mouse.GetState().ScrollWheelValue; } catch { _wheelPrev = 0; }
-        _cam = new Vector2(_cam.X, MathF.Round(_cam.Y + 76f));
+        _cam = new Vector2(_cam.X, _cam.Y + 76f);
     }
 
     bool TopicReady(Topic t) => t.need == null || t.need.Count == 0 || t.need.All(n => _evidence.Contains(n));
@@ -1369,7 +1433,8 @@ public partial class Game1 : Game
             _sb.Draw(_px, new Rectangle(x + 8 + pw - 1, y + 8, 2, ph), new Color(122, 40, 34, 190));
 
         PixelFont.Draw(_sb, n.name, tx, y + 8, new Color(236, 214, 160));
-        if (!string.IsNullOrEmpty(n.role))
+        // 第一次说话才把身份带出来；熟了以后名字后面不再挂头衔
+        if (_firstTalk && !string.IsNullOrEmpty(n.role))
             PixelFont.Draw(_sb, n.role, tx + 8 + PixelFont.Measure(n.name), y + 8, new Color(152, 142, 122));
 
         int cy = y + 26;
@@ -1712,9 +1777,9 @@ public partial class Game1 : Game
         }
         furn.Sort((a, b) => a.y.CompareTo(b.y));
 
-        var list = new List<(float y, string id, Vector2 pos, bool walk, double anim, Vector2 face)>
+        var list = new List<(float y, string id, Vector2 pos, bool walk, double anim, Vector2 face, float dist)>
         {
-            (_heroPos.Y, "player", _heroPos, _walking, _anim, _face)
+            (_heroPos.Y, "player", _heroPos, _walking, _anim, _face, _walkDist)
         };
         foreach (var n in _npcs)
         {
@@ -1727,7 +1792,8 @@ public partial class Game1 : Game
                 if (face.Length() >= 260f) face = new Vector2(0, 1);
             }
             int breathe = moving ? 0 : (int)MathF.Round(MathF.Sin((float)_tt * 1.6f + n.id.Length * 0.7f));
-            list.Add((n.pos.Y, n.id, n.pos - new Vector2(0, breathe), moving, moving ? _tt * 3.0 : 0, face));
+            _npcDist.TryGetValue(n.id, out var nd);
+            list.Add((n.pos.Y, n.id, n.pos - new Vector2(0, breathe), moving, moving ? _tt * 3.0 : 0, face, nd));
         }
         list.Sort((a, b) => a.y.CompareTo(b.y));
 
@@ -1762,7 +1828,8 @@ public partial class Game1 : Game
             int row;
             if (MathF.Abs(a.face.X) > MathF.Abs(a.face.Y) * 0.9f) row = a.face.X < 0 ? 2 : 3;
             else row = a.face.Y < -0.2f ? 1 : 0;
-            int col = a.walk ? (int)(a.anim * 7) % 4 : 0;
+            // 走路帧按走过的距离推：站住不动帧就不动，脚不会在原地打滑
+            int col = a.walk ? (int)(a.dist / FrameStep) % 4 : 0;
 
             int sx = (int)a.pos.X - cx;
             int sy = (int)a.pos.Y - cy;
@@ -1774,12 +1841,14 @@ public partial class Game1 : Game
             _sb.Draw(_px, new Rectangle(sx - 4, sy - 2, 9, 3), new Color(sh, 180));
 
             // 接地：按这一帧实测的脚底行对齐到 a.pos，不是按 64 框底部对齐
-            int bob = a.walk ? (int)MathF.Round(MathF.Sin((float)(a.anim * 6.283)) * 1.6f) : 0;
+            int bob = a.walk ? (int)MathF.Round(MathF.Sin((float)(a.anim * 6.283)) * 1.2f) : 0;
             float ds2 = Depth.Scale(a.pos.Y, cy, VH);
-            int dw = (int)(64 * ds2), dh = (int)(64 * ds2);
+            // v29：帧表现在是 128×128（单帧 32，1:1 真像素），按 32 画，屏幕上不再出现 2×2 色块
+            int dw = Math.Max(8, (int)MathF.Round(32 * ds2)), dh = Math.Max(8, (int)MathF.Round(32 * ds2));
             int foot = FootRow(tex, a.id, row, col);
-            _sb.Draw(tex, new Rectangle(sx - dw / 2, sy - dh + (63 - foot) + bob, dw, dh),
-                     new Rectangle(col * 64, row * 64, 64, 64),
+            int footOff = (int)MathF.Round((31 - foot) * (dh / 32f));
+            _sb.Draw(tex, new Rectangle(sx - dw / 2, sy - dh + footOff + bob, dw, dh),
+                     new Rectangle(col * 32, row * 32, 32, 32),
                      _tint * Depth.Alpha(a.pos.Y, cy, VH));
         }
         for (; fi < furn.Count; fi++)
@@ -1793,6 +1862,7 @@ public partial class Game1 : Game
         for (; gi < fg.Count; gi++)
             Foreground.Draw(_sb, _px, fg[gi], cx, cy, _tint);
 
+        DrawNpcLabels(cx, cy);
         DrawVillageMood(cx, cy, x0, y0, x1, y1);
         DrawDrift();
     }

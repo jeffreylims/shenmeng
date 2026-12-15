@@ -76,34 +76,58 @@ public partial class Game1
             new Color(226, 196, 132) * a);
     }
 
+    // ---------------- 目标卡：一行处境 + 三个问题（不再是进度清单） ----------------
+    // 三个问题各自绑一件证据，凑到就把结论填上；没凑到就写"还没看出来"。
+    static readonly string[] QuizQ =
+    {
+        "灯为什么灭的？",
+        "他为什么没反抗？",
+        "人是怎么出的屋？"
+    };
+    static readonly string[] QuizEv = { "EV_WICK", "EV_PILL", "EV_WINDOW" };
+    static readonly string[] QuizA =
+    {
+        "灯芯是新的——火让人吹了",
+        "药瓶空了，他没力气挣",
+        "窗栓松着，是翻窗出去的"
+    };
+    const string QuizNone = "还没看出来";
+
+    string QuizLine(int i) => _evidence.Contains(QuizEv[i]) ? QuizA[i] : QuizNone;
+
+    /// <summary>卡片顶上那行"现在的处境"：具体的一句话，不是 0/3 的计数器。</summary>
+    string SituationLine()
+    {
+        if (!_evidence.Contains("EV_BODY")) return "值班室的门开着";
+        if (!_evidence.Contains("EV_WICK")) return "他嘴角一层白沫，椅子被挪过";
+        if (!_evidence.Contains("EV_PILL")) return "灯芯是新的，火却灭了";
+        if (!_evidence.Contains("EV_WINDOW")) return "药瓶在椅子底下，人却没挣";
+        return "三件事对上同一个人";
+    }
+
     void DrawObjectiveCard()
     {
         if (_showEnding || _showCase || _awake || _briefing) return;
-        int w = 166, h = 96;
-        int x = VW - w - 8, y = 8;
-        _sb.Draw(_px, new Rectangle(x, y, w, h), new Color(10, 11, 14, 236));
+        int w = 216, x = VW - w - 8, y = 8;
+        int h = 26 + 18 + 8 + QuizQ.Length * 30 + 8;
+        _sb.Draw(_px, new Rectangle(x, y, w, h), new Color(10, 11, 14, 232));
         _sb.Draw(_px, new Rectangle(x, y, w, 1), new Color(150, 128, 88, 200));
-        PixelFont.Draw(_sb, "今夜目标", x + 8, y + 6, new Color(226, 206, 166));
+        _sb.Draw(_px, new Rectangle(x, y + h - 1, w, 1), new Color(70, 62, 48, 170));
 
-        int st = Stage;
-        for (int i = 0; i < 4; i++)
+        PixelFont.Draw(_sb, $"今夜 · 第 {_layer} 层", x + 8, y + 6, new Color(226, 206, 166));
+        string t = "22:40";
+        PixelFont.Draw(_sb, t, x + w - 8 - PixelFont.Measure(t), y + 6, new Color(150, 138, 114));
+
+        PixelFont.Draw(_sb, SituationLine(), x + 8, y + 24, new Color(238, 226, 200));
+        _sb.Draw(_px, new Rectangle(x + 8, y + 42, w - 16, 1), new Color(84, 74, 58, 200));
+
+        for (int i = 0; i < QuizQ.Length; i++)
         {
-            int ry = y + 24 + i * 17;
-            bool cur = i == st;
-            var col = cur ? new Color(250, 236, 206) : new Color(128, 124, 112);
-            string mark = i < st ? "✓" : cur ? "·" : " ";
-            string prog = i == 1 ? $" {KeyCount}/3" : i == 2 ? $" {PressCount}/4" : "";
-            PixelFont.DrawOutline(_sb, $"{mark}{StageName[i]}{prog}", x + 8, ry, col, new Color(0, 0, 0, 210));
-            if (cur && i == 1)
-            {
-                string miss = KeyMissing();
-                if (miss.Length > 0)
-                {
-                    int mw = PixelFont.Measure(miss);
-                    _sb.Draw(_px, new Rectangle(x + 8, ry + 14, mw + 4, 13), new Color(40, 34, 24, 220));
-                    PixelFont.Draw(_sb, miss, x + 10, ry + 15, new Color(226, 172, 120));
-                }
-            }
+            int qy = y + 50 + i * 30;
+            PixelFont.Draw(_sb, QuizQ[i], x + 8, qy, new Color(206, 196, 176));
+            string ans = QuizLine(i);
+            bool ok = ans != QuizNone;
+            PixelFont.Draw(_sb, ans, x + 16, qy + 15, ok ? new Color(228, 200, 138) : new Color(112, 108, 100));
         }
     }
 
@@ -143,7 +167,10 @@ public partial class Game1
             _sb.Draw(_px, new Rectangle(ax + (int)(d.X * i) - 1, ay + (int)(d.Y * i) - 1, 2, 2), ac);
         int tw = PixelFont.Measure(label);
         int tx = Math.Clamp(ax - tw / 2, 6, VW - tw - 6);
-        int ty = ay + (d.Y >= 0 ? 10 : -22);
+        // 字要避开底部那块旁白/按键提示（占 y 250 以下），宁可挪到箭头上方
+        int ty = ay + 10;
+        if (ty > VH - 108) ty = ay - 24;
+        ty = Math.Clamp(ty, 4, VH - 110);
         _sb.Draw(_px, new Rectangle(tx - 3, ty - 2, tw + 6, 15), new Color(0, 0, 0, 150));
         PixelFont.Draw(_sb, label, tx, ty, ac);
     }
@@ -282,46 +309,178 @@ public partial class Game1
         }
     }
 
+    // ---------------- 梦图：按地图数据实算当前场景，不再是贴一张缩略图 ----------------
+    static string ShortScene(string sc) => sc switch
+    {
+        "village" => "村口",
+        "island" => "礁石滩",
+        "room_tavern" => "酒馆",
+        "room_store" => "杂货铺",
+        "room_kayla" => "凯拉家",
+        "room_office" => "值班室",
+        "room_engine" => "机房",
+        _ => sc
+    };
+
+    /// <summary>一格地图在梦图上是什么颜色。跟场景里铺的地面同一套字符。</summary>
+    static Color MapTileColor(MapData m, int x, int y)
+    {
+        char c = m.At(x, y);
+        if (c == 'D' || c == 'd' || c == 'e') return new Color(226, 186, 108);
+        switch (c)
+        {
+            case '~': return new Color(26, 42, 58);
+            case 's': return new Color(86, 78, 56);
+            case ',': return new Color(62, 56, 40);
+            case '.': return new Color(44, 58, 38);
+            case 'k': return new Color(33, 44, 47);
+            case 'r': return new Color(58, 60, 64);
+            case '=': case 'o': return new Color(96, 76, 48);
+            case '#': case '%': case 'w': return new Color(72, 66, 58);
+            case '^': case '&': case 'y': return new Color(88, 56, 44);
+            case 'T': case 'L': case 'x': return new Color(28, 44, 30);
+            case '_': case 'F': return new Color(78, 60, 42);
+            case 'X': return new Color(20, 22, 26);
+            default: return new Color(52, 52, 44);
+        }
+    }
+
+    /// <summary>世界坐标 → 梦图上的像素点。绘制和自测共用这一处换算。</summary>
+    static Vector2 DreamMapProject(MapData m, Vector2 world, Rectangle box)
+    {
+        float tx = box.Width / (float)Math.Max(1, m.W);
+        float ty = box.Height / (float)Math.Max(1, m.H);
+        return new Vector2(box.X + world.X / T * tx, box.Y + world.Y / T * ty);
+    }
+
+    /// <summary>梦图上要画的人：一个人一个点，绘制与自测共用这一份。</summary>
+    public List<(Vector2 p, string name)> DreamMapNpcPoints(Rectangle box)
+    {
+        var l = new List<(Vector2, string)>();
+        foreach (var n in _npcs)
+        {
+            var def = Data.Npcs.FirstOrDefault(q => q.id == n.id);
+            l.Add((DreamMapProject(_map, n.pos, box), def?.name ?? n.id));
+        }
+        return l;
+    }
+
+    public Vector2 DreamMapHeroPoint(Rectangle box) => DreamMapProject(_map, _heroPos, box);
+
     void DrawDreamMap()
     {
         if (!_dreamMap) return;
-        _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(0, 0, 0, 190));
-        int x = 60, y = 30, w = VW - 120, h = VH - 62;
-        _sb.Draw(_px, new Rectangle(x, y, w, h), new Color(18, 22, 30, 248));
-        _sb.Draw(_px, new Rectangle(x, y, w, 2), new Color(120, 160, 190));
-        PixelFont.Draw(_sb, $"梦 图 · 第 {_layer} 层", x + 14, y + 10, new Color(214, 232, 244));
-        PixelFont.Draw(_sb, "会动的地方，是有人停过的地方", x + 14, y + 32, new Color(150, 176, 194));
+        _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(0, 0, 0, 196));
+        int x = 20, y = 22, w = VW - 40, h = VH - 44;
+        _sb.Draw(_px, new Rectangle(x, y, w, h), new Color(16, 20, 27, 250));
+        _sb.Draw(_px, new Rectangle(x, y, w, 2), new Color(118, 158, 188));
+        PixelFont.Draw(_sb, $"梦 图 · 第 {_layer} 层", x + 12, y + 8, new Color(214, 232, 244));
+        string here = SceneTitle();
+        PixelFont.Draw(_sb, here, x + w - 12 - PixelFont.Measure(here), y + 8, new Color(160, 186, 204));
 
-        int ry = y + 56;
+        // 左半：当前场景实算缩略图（逐格读地图字符上色），不是一张图片
+        var box = new Rectangle(x + 14, y + 34, 288, 196);
+        _sb.Draw(_px, new Rectangle(box.X - 2, box.Y - 2, box.Width + 4, box.Height + 4), new Color(46, 56, 68, 220));
+        float tw = box.Width / (float)Math.Max(1, _map.W);
+        float th = box.Height / (float)Math.Max(1, _map.H);
+        for (int gy = 0; gy < _map.H; gy++)
+            for (int gx = 0; gx < _map.W; gx++)
+            {
+                int px0 = box.X + (int)(gx * tw), px1 = box.X + (int)((gx + 1) * tw);
+                int py0 = box.Y + (int)(gy * th), py1 = box.Y + (int)((gy + 1) * th);
+                int cw = Math.Max(1, px1 - px0), chh = Math.Max(1, py1 - py0);
+                _sb.Draw(_px, new Rectangle(px0, py0, cw, chh), MapTileColor(_map, gx, gy));
+            }
+
+        // 可进入的门：村口看 _portals，室内看 RoomExit
+        var doors = new List<(int gx, int gy, string to)>();
+        foreach (var kv in _portals)
+        {
+            var parts = kv.Key.Split(':');
+            if (parts.Length != 3 || parts[0] != _scene) continue;
+            doors.Add((int.Parse(parts[1]), int.Parse(parts[2]), kv.Value.scene));
+        }
+        if (_map.IsRoom && RoomExit.TryGetValue(_scene, out var ex)) doors.Add((-1, -1, ex.scene));
+        for (int di = 0; di < doors.Count; di++)
+        {
+            var (dgx, dgy, _) = doors[di];
+            Vector2 dp;
+            if (dgx < 0)
+                dp = DreamMapProject(_map, new Vector2(_map.W * 0.5f * T, (_map.H - 1) * T), box);   // 室内门在底墙正中
+            else dp = DreamMapProject(_map, new Vector2((dgx + 0.5f) * T, (dgy + 0.5f) * T), box);
+            _sb.Draw(_px, new Rectangle((int)dp.X - 3, (int)dp.Y - 3, 6, 6), new Color(240, 200, 120));
+            _sb.Draw(_px, new Rectangle((int)dp.X - 1, (int)dp.Y - 1, 2, 2), new Color(40, 30, 12));
+            // 门只标号，名字放右栏：小图上四个名字挤在一起会糊
+            PixelFont.Draw(_sb, (di + 1).ToString(), (int)dp.X - 1, (int)dp.Y - 13, new Color(244, 210, 140));
+        }
+
+        // 在场的人：位置点 + 名字，点数就是场景里的人数；名字互相避让，不压成一团
+        var placed = new List<Rectangle>();
+        foreach (var (p, nm) in DreamMapNpcPoints(box))
+        {
+            _sb.Draw(_px, new Rectangle((int)p.X - 1, (int)p.Y - 1, 3, 3), new Color(226, 196, 150));
+            int nw = PixelFont.Measure(nm);
+            int lx = 0, ly = 0;
+            var cands = new (int dx, int dy)[] { (4, -4), (4, 6), (-nw - 4, -4), (4, -14), (-nw - 4, 6), (4, 14), (-nw - 4, -14) };
+            bool ok = false;
+            foreach (var (dx, dy) in cands)
+            {
+                lx = Math.Clamp((int)p.X + dx, box.X, box.Right - nw);
+                ly = Math.Clamp((int)p.Y + dy, box.Y, box.Bottom - 9);
+                var rr = new Rectangle(lx, ly, nw, 8);
+                if (!placed.Exists(z => z.Intersects(rr))) { placed.Add(rr); ok = true; break; }
+            }
+            if (!ok) placed.Add(new Rectangle(lx, ly, nw, 8));
+            _sb.Draw(_px, new Rectangle(lx - 1, ly, nw + 2, 8), new Color(12, 14, 18, 170));
+            PixelFont.Draw(_sb, nm, lx, ly, new Color(220, 204, 172));
+        }
+
+        // 你：亮点 + 朝向
+        var hp = DreamMapHeroPoint(box);
+        _sb.Draw(_px, new Rectangle((int)hp.X - 2, (int)hp.Y - 2, 5, 5), new Color(120, 210, 236));
+        _sb.Draw(_px, new Rectangle((int)hp.X - 1, (int)hp.Y - 1, 3, 3), new Color(236, 250, 255));
+        var fd = _face.LengthSquared() < 0.01f ? new Vector2(0, 1) : Vector2.Normalize(_face);
+        _sb.Draw(_px, new Rectangle((int)(hp.X + fd.X * 5) - 1, (int)(hp.Y + fd.Y * 5) - 1, 3, 3), new Color(150, 226, 246));
+
+        // 右半：这一处有什么、通到哪儿，别处的痕迹在最后
+        int rx = box.Right + 16;
+        int rw = x + w - 14 - rx;
+        int ry = box.Y;
+        PixelFont.Draw(_sb, "门", rx, ry, new Color(150, 176, 194));
+        ry += 15;
+        if (doors.Count == 0) { PixelFont.Draw(_sb, "没有门", rx + 4, ry, new Color(120, 126, 132)); ry += 14; }
+        for (int di = 0; di < doors.Count; di++)
+        {
+            PixelFont.Draw(_sb, $"{di + 1} {ShortScene(doors[di].to)}", rx + 4, ry, new Color(206, 184, 138));
+            ry += 14;
+        }
+        ry += 4;
+        PixelFont.Draw(_sb, "在场", rx, ry, new Color(150, 176, 194));
+        ry += 15;
+        foreach (var n in _npcs)
+        {
+            var def = Data.Npcs.FirstOrDefault(q => q.id == n.id);
+            PixelFont.Draw(_sb, "· " + (def?.name ?? n.id), rx + 4, ry, new Color(198, 190, 172));
+            ry += 14;
+        }
+
+        ry += 6;
+        _sb.Draw(_px, new Rectangle(rx, ry, rw, 1), new Color(76, 92, 108));
+        ry += 8;
+        PixelFont.Draw(_sb, "别处的痕迹", rx, ry, new Color(150, 176, 194));
+        ry += 15;
         foreach (var s in DreamRoute.Spots)
         {
-            float heat = DreamRoute.Heat(s, _driftT, _driftSeed);
-            var thumb = Px.Get(Px.MapThumb, s.Scene);
-            var box = new Rectangle(x + 14, ry, 64, 48);
-            if (thumb != null)
-            {
-                _sb.Draw(_px, new Rectangle(box.X - 1, box.Y - 1, box.Width + 2, box.Height + 2), new Color(58, 70, 84, 220));
-                _sb.Draw(thumb, box, Color.White);
-            }
-            else
-            {
-                _sb.Draw(_px, box, new Color(30, 38, 46));
-            }
-            PixelFont.Draw(_sb, s.Label, x + 88, ry + 6, new Color(206, 222, 236));
-            PixelFont.Draw(_sb, $"漂移 {heat * 100:0}%", x + 88, ry + 24, new Color(140, 170, 192));
-            int barw = 96;
-            _sb.Draw(_px, new Rectangle(x + w - 96, ry + 40, barw, 4), new Color(46, 56, 68));
-            _sb.Draw(_px, new Rectangle(x + w - 96, ry + 40, (int)(barw * heat), 4), new Color(150, 196, 226));
-            ry += 54;
+            PixelFont.Draw(_sb, "· " + s.Label, rx + 4, ry, new Color(168, 186, 200));
+            ry += 14;
         }
-        ry += 6;
-        _sb.Draw(_px, new Rectangle(x + 14, ry, w - 28, 1), new Color(80, 100, 116));
-        PixelFont.Draw(_sb, $"已入案 {_evidence.Count} 件 · 已标记 {_clueMark.Count} 条 · 已对质 {PressCount}/4",
-            x + 14, ry + 8, new Color(186, 204, 220));
-        var lines = PixelFont.Wrap("漂得越厉害，那个人在这儿站得越久。层数越深，漂移越轻，看得越清。", w - 28);
-        for (int i = 0; i < lines.Count; i++)
-            PixelFont.Draw(_sb, lines[i], x + 14, ry + 28 + i * 16, new Color(140, 166, 184));
+
+        // 漂移率：右下角一行小字，不占主位
+        float hh = 0f;
+        foreach (var s in DreamRoute.Spots) hh = MathF.Max(hh, DreamRoute.Heat(s, _driftT, _driftSeed));
+        string dv = $"梦里漂移 {hh * 100:0}%";
+        PixelFont.Draw(_sb, dv, x + w - 96, y + h - 18, new Color(122, 140, 156));
         string tip = "M 关上";
-        PixelFont.Draw(_sb, tip, x + w - 14 - PixelFont.Measure(tip), y + h - 20, new Color(150, 178, 196));
+        PixelFont.Draw(_sb, tip, x + 12, y + h - 18, new Color(150, 178, 196));
     }
 }

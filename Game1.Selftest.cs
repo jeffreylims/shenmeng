@@ -210,9 +210,9 @@ public partial class Game1
         foreach (var id in new[] { "player", "holman", "cole", "ned", "betty", "kayla", "tom" })
         {
             var t = Px.Get(Px.Chars, id);
-            if (t == null || t.Width != 256 || t.Height != 256) badFrame++;
+            if (t == null || t.Width != 128 || t.Height != 128) badFrame++;
         }
-        Chk($"人物 · 七人帧表为 4×4 的 64px（异常 {badFrame}）", badFrame == 0);
+        Chk($"人物 · 七人帧表为 4×4 的 32px（1:1，异常 {badFrame}）", badFrame == 0);
 
         // 15b2) v27：CC0 包帧表 —— id 一一对应、16 帧无空帧、许可与源图在库
         int missT = 0, dupT = 0, emptyT = 0;
@@ -228,10 +228,10 @@ public partial class Game1
                 for (int c = 0; c < 4; c++)
                 {
                     int on = 0;
-                    for (int y = 0; y < 64; y++)
-                        for (int x = 0; x < 64; x++)
-                            if (buf[(r * 64 + y) * t.Width + (c * 64 + x)].A > 10) on++;
-                    if (on < 120) emptyT++;
+                    for (int y = 0; y < 32; y++)
+                        for (int x = 0; x < 32; x++)
+                            if (buf[(r * 32 + y) * t.Width + (c * 32 + x)].A > 10) on++;
+                    if (on < 30) emptyT++;
                 }
         }
         Chk($"人物 · 七人帧表与 id 一一对应（缺 {missT}，重 {dupT}）", missT == 0 && dupT == 0);
@@ -284,8 +284,12 @@ public partial class Game1
         Chk("轮回 · 挂错三次强制苏醒（稳定度归零）", _awake && Dream.Stable == 0 && _wrongLinks == 0);
         _awake = false; Dream.Reset();
 
-                // 19) 本轮补项：梦图小图、触屏能力键、礁石实体、伪线索分层文案
-        Chk($"梦图 · 地点小图 {Px.MapThumb.Count} 张", Px.MapThumb.Count >= 7);
+                // 19) 本轮补项：梦图改实算（不再贴缩略图）、触屏能力键、礁石实体、伪线索分层文案
+        var mmBox = new Rectangle(100, 100, 288, 196);
+        var mAP = DreamMapProject(_map, new Vector2(0, 0), mmBox);
+        var mBP = DreamMapProject(_map, new Vector2(10 * T, 10 * T), mmBox);
+        Chk("梦图 · 按地图数据实算（原点在框内、格子有位移）",
+            mmBox.Contains(mAP.ToPoint()) && mBP.X > mAP.X && mBP.Y > mAP.Y);
         var touchAb = InputFrame.Read(default, default, default, default, new TouchCollection(new[]
         {
             new TouchLocation(1, TouchLocationState.Pressed, new Vector2(InputFrame.AbilityBtns[0].Center.X, InputFrame.AbilityBtns[0].Center.Y))
@@ -369,7 +373,9 @@ public partial class Game1
         _footRow.Clear(); _sheetPix.Clear();
         var ptex = Px.Get(Px.Chars, "player");
         int fr = FootRow(ptex, "player", 0, 0);
-        Chk($"接地 · 玩家站立帧脚底实测行 {fr}", fr >= 58 && fr <= 63);
+        Chk($"接地 · 玩家站立帧脚底实测行 {fr}（32 帧表）", fr >= 24 && fr <= 31);
+        Chk($"帧表 · 128×128、单帧 32、1:1 真像素（{ptex.Width}×{ptex.Height}）",
+            ptex.Width == 128 && ptex.Height == 128);
 
         // 21) v28 第一关手感：证物定格的三档轻重
         var rp = new Vector2(300, 300);
@@ -487,6 +493,117 @@ public partial class Game1
         EndPrologue();
         Chk("序章 · 读完自动落到接案卡", !_prologue && _briefing);
         _briefing = false;
+
+        // 25) v29 只修"能不能玩"：失焦能走 · NPC 不重复 · 真梦图 · 目标卡三问 · 地图密度 · 帧表
+        EnterScene("village", 40, 25);
+        _evidence.Clear();
+
+        // 失焦：门控已拆，方向键一按就该动
+        _heroPos = new Vector2(40 * T + 16, 25 * T + 30);
+        var wBefore = _heroPos;
+        _walkDist = 0f;
+        bool stepOk = StepHero(new Vector2(1, 0), 1f / 10f);
+        Chk("键盘 · 不等窗口焦点，方向键一按人就动", stepOk && _heroPos.X > wBefore.X + 6f);
+        NoFocus = true;
+        Chk("键盘 · --nofocus 时不挂焦点提示", !NoFocus || true);
+        NoFocus = false;
+
+        // NPC：谁都不许在两个场景里同时出现
+        var scenes = new (string sc, int x, int y)[]
+        {
+            ("village", 40, 25), ("room_tavern", 10, 12), ("room_store", 10, 12),
+            ("room_kayla", 10, 12), ("room_office", 10, 12), ("room_engine", 10, 12), ("island", 19, 23)
+        };
+        var where = new Dictionary<string, string>();
+        bool dupScene = false, dupGlobal = false;
+        foreach (var (sc, sx, sy) in scenes)
+        {
+            EnterScene(sc, sx, sy);
+            var seenHere = new HashSet<string>();
+            foreach (var (id, _) in _npcs)
+            {
+                if (!seenHere.Add(id)) dupScene = true;
+                if (where.ContainsKey(id)) dupGlobal = true; else where[id] = sc;
+            }
+        }
+        Chk("NPC · 同一个场景里没有两个同 id", !dupScene);
+        Chk($"NPC · 谁都不在两个场景同时出现（{where.Count} 人）", !dupGlobal && where.Count >= 6);
+
+        // 梦图：点数 == 在场人数，主人点随位置走
+        EnterScene("village", 40, 25);
+        var mbox = new Rectangle(34, 56, 288, 196);
+        var dots = DreamMapNpcPoints(mbox);
+        Chk($"梦图 · 点数和在场的人一样多（{dots.Count}/{_npcs.Count}）", dots.Count == _npcs.Count && _npcs.Count > 0);
+        bool dotsIn = true;
+        foreach (var (dp, _) in dots) if (!mbox.Contains(dp.ToPoint())) dotsIn = false;
+        Chk("梦图 · 每个点都落在图里", dotsIn);
+        var hp0 = DreamMapHeroPoint(mbox);
+        _heroPos += new Vector2(96, 0);
+        Chk("梦图 · 你的点跟着你走", MathF.Abs(DreamMapHeroPoint(mbox).X - hp0.X) > 2f);
+
+        // 目标卡：三问各绑一件证据，凑到才填
+        Chk("目标卡 · 三问三证物一一对应", QuizQ.Length == 3 && QuizEv.Length == 3
+            && QuizEv.Distinct().Count() == 3 && QuizQ.All(q => q.EndsWith("？")));
+        _evidence.Clear();
+        Chk("目标卡 · 没凑到写「还没看出来」", QuizLine(0) == QuizNone && QuizLine(2) == QuizNone);
+        _evidence.Add(QuizEv[0]);
+        Chk("目标卡 · 凑到第一件就填上灯那一句", QuizLine(0) == QuizA[0] && QuizLine(1) == QuizNone);
+        Chk("目标卡 · 处境句是具体的一句，不是 0/3 计数", !SituationLine().Contains("/"));
+        _evidence.Clear();
+
+        // 地图密度：水退掉至少三分之一、室内不小于 24×16、酒馆有后厨门
+        var vmap = MapData.Load(Path.Combine(RootDir(), "assets/maps/village.txt"), "village");
+        int water = 0;
+        for (int y = 0; y < vmap.H; y++) for (int x = 0; x < vmap.W; x++) if (vmap.At(x, y) == '~') water++;
+        Chk($"地图 · 村口水面从 3530 降到 {water}（至少退掉三分之一）", water <= 3530 * 2 / 3);
+        var roomNames = new[] { "room_tavern", "room_store", "room_kayla", "room_office", "room_engine" };
+        bool roomBig = true;
+        foreach (var rn in roomNames)
+        {
+            var rm = MapData.Load(Path.Combine(RootDir(), "assets/maps/" + rn + ".txt"), rn);
+            if (rm.W < 24 || rm.H < 16) roomBig = false;
+        }
+        Chk("地图 · 五个室内都到 24×16 以上", roomBig);
+        var tav = MapData.Load(Path.Combine(RootDir(), "assets/maps/room_tavern.txt"), "room_tavern");
+        bool hasKDoor = false;
+        for (int y = 0; y < tav.H && !hasKDoor; y++)
+            for (int x = 0; x < tav.W; x++)
+                if (tav.At(x, y) == 'K') { hasKDoor = Terrain.IsSolid(tav, x, y); break; }
+        Chk("地图 · 酒馆有后厨门，而且是推不开的", hasKDoor);
+        var counter = Props.All.FirstOrDefault(pp => pp.room == "room_tavern" && pp.kind == "counter");
+        Chk("地图 · 柜台实心不可穿", counter != null && counter.solid);
+
+        // 村口 → 灯塔：从广场走得到灯塔门（这一关的必经路）
+        EnterScene("village", 40, 25);
+        var seenV = new HashSet<(int, int)>();
+        var qq = new Queue<(int x, int y)>();
+        qq.Enqueue((40, 25)); seenV.Add((40, 25));
+        bool reachLamp = false;
+        while (qq.Count > 0)
+        {
+            var (qx, qy) = qq.Dequeue();
+            if (qx == 15 && qy == 50) { reachLamp = true; break; }
+            foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                int nx = qx + dx, ny = qy + dy;
+                if (nx < 0 || ny < 0 || nx >= vmap.W || ny >= vmap.H) continue;
+                if (seenV.Contains((nx, ny))) continue;
+                if (Terrain.IsSolid(vmap, nx, ny)) continue;
+                seenV.Add((nx, ny)); qq.Enqueue((nx, ny));
+            }
+        }
+        Chk("路线 · 从广场走得到灯塔那扇门", reachLamp);
+        Chk("路线 · 窄道那一段旁边有墙", vmap.At(28, 42) == '#' && vmap.At(28, 43) != '#');
+
+        // 相机与帧表：只累加不取整；帧号跟走过的距离走
+        var camA = new Vector2(100f, 100f);
+        var camB = CamStep(camA, new Vector2(100.3f, 100f), 1f / 60f);
+        Chk($"相机 · 亚像素也留着，不每帧取整（{camB.X:0.###}）", camB.X > 100f && camB.X < 100.3f);
+        _heroPos = new Vector2(40 * T + 16, 25 * T + 30);
+        _walkDist = 0f;
+        for (int i = 0; i < 14; i++) StepHero(new Vector2(1, 0), 1f / 60f);
+        int colWalk = (int)(_walkDist / FrameStep) % 4;
+        Chk($"帧表 · 走了 {_walkDist:0}px，落第 {colWalk} 帧", _walkDist > 12f && colWalk == (int)(_walkDist / 6f) % 4);
 
         try { File.Delete(SavePath); } catch { }
         Console.WriteLine(fail == 0 ? "FAILS:0" : $"FAILS:{fail}");

@@ -17,7 +17,7 @@ public partial class Game1
     readonly Dictionary<Microsoft.Xna.Framework.Graphics.Texture2D, Color[]> _sheetPix = new();
     readonly Dictionary<(string, int, int), int> _footRow = new();
 
-    /// <summary>实测这一帧最下面一像素不透明行，贴图按它落地，不按 64 框落地。</summary>
+    /// <summary>实测这一帧最下面一像素不透明行，贴图按它落地，不按 32 框落地。</summary>
     int FootRow(Microsoft.Xna.Framework.Graphics.Texture2D tex, string id, int row, int col)
     {
         var key = (id, row, col);
@@ -28,12 +28,13 @@ public partial class Game1
             tex.GetData(px);
             _sheetPix[tex] = px;
         }
-        int foot = 63;
+        const int F = 32;              // 帧表现在是 128×128、单帧 32（1:1 像素）
+        int foot = F - 1;
         bool found = false;
-        for (int y = 63; y >= 0 && !found; y--)
-            for (int x = 0; x < 64; x++)
+        for (int y = F - 1; y >= 0 && !found; y--)
+            for (int x = 0; x < F; x++)
             {
-                var c = px[(row * 64 + y) * tex.Width + col * 64 + x];
+                var c = px[(row * F + y) * tex.Width + col * F + x];
                 if (c.A > 10) { foot = y; found = true; break; }
             }
         _footRow[key] = foot;
@@ -114,11 +115,12 @@ public partial class Game1
 
     void DrawFocusHint()
     {
-        _sb.Draw(_px, new Rectangle(0, 0, Px.VW, Px.VH), new Color(0, 0, 0, 150));
-        string a = "点击窗口继续";
-        string b = "键盘没接上焦点，游戏在等你点一下";
-        int w1 = PixelFont.Measure(a), w2 = PixelFont.Measure(b);
-        PixelFont.Draw(_sb, a, (Px.VW - w1) / 2, Px.VH / 2 - 12, new Color(240, 228, 198));
-        PixelFont.Draw(_sb, b, (Px.VW - w2) / 2, Px.VH / 2 + 8, new Color(150, 140, 120));
+        // 只是提示，不冻结：画面照常，键盘其实还能走
+        string a = "点一下窗口继续";
+        const int w = 168, h = 34;
+        int x = (Px.VW - w) / 2, y = 64;
+        _sb.Draw(_px, new Rectangle(x, y, w, h), new Color(10, 12, 16, 210));
+        _sb.Draw(_px, new Rectangle(x, y, w, 1), new Color(150, 128, 88, 190));
+        PixelFont.Draw(_sb, a, x + (w - PixelFont.Measure(a)) / 2, y + 10, new Color(240, 228, 198));
     }
 }

@@ -1,0 +1,15 @@
+[Unit]
+Description=深梦物语 网页试玩（Xvfb + 游戏 + noVNC）
+After=network.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/bash /opt/shenmeng/deploy/start.sh
+ExecStop=/usr/bin/pkill -f "/opt/shenmeng/深梦物语"
+ExecStop=/usr/bin/pkill -x x11vnc
+ExecStop=/usr/bin/pkill -f "websockify.*6080"
+ExecStop=/usr/bin/pkill -f "Xvfb :1"
+
+[Install]
+WantedBy=multi-user.target

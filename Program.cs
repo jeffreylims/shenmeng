@@ -46,6 +46,7 @@ public static class Program
             else if (args[i] == "--look") demoLook = true;
             else if (args[i] == "--pause") demoPause = true;
             else if (args[i] == "--pro") proPage = int.Parse(args[++i]);
+            else if (args[i] == "--nofocus") Game1.NoFocus = true;
         }
         if (selftest)
         {

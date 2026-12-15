@@ -37,6 +37,7 @@ public class NpcDef
     public string name { get; set; }
     public string role { get; set; }
     public string say { get; set; }
+    public string doing { get; set; }   // 走近时头顶那行"他在干嘛"
     public List<string> idle { get; set; }
     public string echo { get; set; }
     public List<Topic> topics { get; set; } = new();

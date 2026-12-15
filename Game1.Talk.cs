@@ -56,7 +56,7 @@ public partial class Game1
         _talkNpc = null;
         _talkText = null;
         _talkHover = -1;
-        _cam = new Vector2(_cam.X, MathF.Round(_cam.Y - 76f));
+        _cam = new Vector2(_cam.X, _cam.Y - 76f);
     }
 
     /// <summary>问这一条。缺证据就问不动，给一声闷响当反馈。</summary>
