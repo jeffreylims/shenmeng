@@ -1436,6 +1436,7 @@ public partial class Game1 : Game
 
     void DrawBubble()
     {
+        if (_talkNpc != null) return;    // 说话时别让物件气泡压在对话面板上
         var lines = PixelFont.Wrap(_bubbleText, 534);
         int h = 16 + lines.Count * 15;
         int top = 306 - h;

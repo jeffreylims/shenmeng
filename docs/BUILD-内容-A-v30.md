@@ -64,14 +64,15 @@
 2. **室内只有日程、不在两站表里的人会崩**：`UpdateNpcPatrol` 直接索引 `_npcWait[id]`，米拉不在 `PatrolEnd` 里 → 进酒馆几十帧后 `KeyNotFoundException` 整局挂掉。改成 `TryGetValue`。这条要是漏了，玩家一进酒馆就闪退。
 3. **改口的前置键用中文名写的**（`老科尔` vs `科尔|…`）导致改口永远解锁不了。`_pressed` 的键改成 `npcId|话题名`，数据一起改，并加断言校验「id 对得上、话题真在他自己身上」。
 4. **八个话题一屏看不全**：原来对话面板只露 4 行要靠滚。面板 176→214 高、行距 19→17，一屏 8 行全露；右侧提示分三种（手上没东西 / 还没松口 / 问不出实话）。
-5. **目标卡与左上角的钟钉死在 22:40**，现在都读 `NightClock`。
+5. **目标卡与左上角的钟钉死在 22:40**，现在都读 `NightClock`；夜钟也调慢了（1 秒 = 3 秒的钟，22:40 到 23:10 要真走十分钟），原来 1 秒走半分钟，一分钟就把三站全跑完了，等于没有日程。
+6. **说话时物件气泡压在对话面板上**：DrawBubble 在 `_talkNpc != null` 时直接不画。
 
 ## 四、验证
 
 ```
 cd 深梦物语
 DOTNET_ROOT=/home/user/.dotnet PATH=/home/user/.dotnet:$PATH dotnet build -c Release        → 0 error
-xvfb-run -a -s "-screen 0 1280x720x24" dotnet bin/Release/net8.0/深梦物语.dll --selftest    → 176 PASS, FAILS:0
+xvfb-run -a -s "-screen 0 1280x720x24" dotnet bin/Release/net8.0/深梦物语.dll --selftest    → 170 PASS, FAILS:0
 python3 tools/lint_art.py                                                                   → 139 files, FAILS:0
 ```
 
