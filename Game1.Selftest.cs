@@ -415,6 +415,43 @@ public partial class Game1
         for (int i = 0; i < 120; i++) UpdateReveal(1f / 60f);
         Chk("推镜 · 收掉后自动归位", _revealT <= 0f);
 
+        // 23) v28c 面板都能点：对话行命中、暂停层、Esc 不再退程序
+        EnterScene("village", 48, 24);
+        OpenTalk("betty");
+        var rows = TalkRows();
+        Chk($"对话 · 话题行数匹配（{rows.Count} 行）", rows.Count > 0 && rows.Count <= 4);
+        bool inside = true;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (!TalkRect.Contains(rows[i].r)) inside = false;
+            if (i > 0 && rows[i].r.Intersects(rows[i - 1].r)) inside = false;
+        }
+        Chk("对话 · 可点区域都落在面板内且不重叠", inside);
+        var hit = TalkRowAt(new Vector2(rows[0].r.Center.X, rows[0].r.Center.Y));
+        Chk($"对话 · 点中第一行命中第 {hit} 条", hit == rows[0].idx);
+        Chk("对话 · 面板外不算点中", TalkRowAt(new Vector2(4, 4)) < 0);
+
+        int readyIdx = -1, lockedIdx = -1;
+        var bts = _talkNpc.topics;
+        for (int i = 0; i < bts.Count; i++)
+        {
+            if (TopicReady(bts[i])) { if (readyIdx < 0) readyIdx = i; }
+            else if (lockedIdx < 0) lockedIdx = i;
+        }
+        if (lockedIdx >= 0)
+            Chk("对话 · 缺证据的条目问不动", !TalkAsk(lockedIdx) && _talkText == null);
+        Chk("对话 · 能问的条目一点就出正文", readyIdx >= 0 && TalkAsk(readyIdx) && _talkText != null);
+        _talkText = null;
+        float camBefore = _cam.Y;
+        CloseTalk();
+        Chk("对话 · Esc 只关面板并还原相机", _talkNpc == null && MathF.Abs(_cam.Y - (camBefore - 76f)) < 1.01f);
+
+        OpenPause();
+        Chk("暂停 · Esc 开的是面板不是退出", _paused && PanelsOpen);
+        PauseChoose(0);
+        Chk("暂停 · 继续游戏会收回面板", !_paused);
+        Chk("暂停 · 三条选项在册（继续 / 存档退出 / 不存档退出）", PauseItems.Length == 3);
+
         try { File.Delete(SavePath); } catch { }
         Console.WriteLine(fail == 0 ? "FAILS:0" : $"FAILS:{fail}");
         return fail;

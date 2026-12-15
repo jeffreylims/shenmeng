@@ -39,8 +39,19 @@ public partial class Game1
         return foot;
     }
 
-    bool PanelsOpen => InputFrame.PanelBlocks(_briefing, _cutKey != null, _showCase, _dreamMap,
+    bool PanelsOpen => _paused || InputFrame.PanelBlocks(_briefing, _cutKey != null, _showCase, _dreamMap,
         _talkNpc != null, _showEnding, _awake);
+
+    /// <summary>鼠标当前落在内部 640×360 的哪儿；窗口外、拿不到鼠标就返回 false。</summary>
+    bool TryMouseInternal(out Vector2 ip)
+    {
+        ip = Vector2.Zero;
+        MouseState ms;
+        try { ms = Mouse.GetState(); } catch { return false; }
+        var pp = GraphicsDevice.PresentationParameters;
+        ip = InputFrame.ScreenToInternal(new Vector2(ms.X, ms.Y), pp.BackBufferWidth, pp.BackBufferHeight);
+        return ip.X >= 0 && ip.Y >= 0 && ip.X <= Px.VW && ip.Y <= Px.VH;
+    }
 
     void HandleClick()
     {
@@ -56,6 +67,11 @@ public partial class Game1
         var pp = GraphicsDevice.PresentationParameters;
         var ip = InputFrame.ScreenToInternal(new Vector2(ms.X, ms.Y), pp.BackBufferWidth, pp.BackBufferHeight);
         if (ip.X < 0 || ip.Y < 0 || ip.X > Px.VW || ip.Y > Px.VH) return;
+
+        // 面板优先吃点击：暂停、对话都能直接点，不会穿透成"走过去"
+        if (_paused) { PauseClick(ip); return; }
+        if (_talkNpc != null) { TalkClick(ip); return; }
+        if (_showCase || _dreamMap || _briefing || _cutKey != null || _showEnding || _awake) return;
 
         var world = ip + _cam;
         foreach (var (id, pos) in _npcs)

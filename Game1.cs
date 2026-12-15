@@ -81,12 +81,14 @@ public partial class Game1 : Game
     readonly bool _demoRecord;
     string _at;
     readonly bool _demoLook;
+    readonly bool _demoPause;
     Vector2 _walkDir = Vector2.Zero;
     public Game1(string shotPath = null, int shotFrames = 0, string startScene = "village", bool demoTalk = false,
         bool demoCase = false, string at = null, string walk = null, bool noNarr = false, bool doSave = false, string demoConfront = null, string demoEnding = null,
-        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false, bool demoTouch = false, bool demoLook = false)
+        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false, bool demoTouch = false, bool demoLook = false, bool demoPause = false)
     {
         _demoLook = demoLook;
+        _demoPause = demoPause;
         _demoBrief = demoBrief;
         _demoMap = demoMap;
         _demoCycle = demoCycle;
@@ -122,7 +124,7 @@ public partial class Game1 : Game
         };
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
-        Window.Title = "深梦物语 · 灰角灯";
+        Window.Title = "Shenmeng - Gray Horn Lantern";
     }
 
     protected override void Initialize()
@@ -177,6 +179,7 @@ public partial class Game1 : Game
             : _map.IsRoom ? new Color(216, 220, 226) : Night;
         _cam = CamTarget();
         if (_demoLook) TryInteract();
+        if (_demoPause) OpenPause();
         if (_shotPath == null && !_doSave && !_selftest)
         {
             if (!LoadGame())
@@ -357,7 +360,6 @@ public partial class Game1 : Game
             base.Update(gt);
             return;
         }
-        if (kb.IsKeyDown(Keys.Escape) && !_showCase) { SaveGame(); Exit(); }
 
         bool pressedSpace = _in.Confirm;
         bool pressedJ = _in.Case;
@@ -533,37 +535,17 @@ public partial class Game1 : Game
         }
         if (_talkNpc != null)
         {
-            bool esc = kb.IsKeyDown(Keys.Escape) && !_prevKb.IsKeyDown(Keys.Escape);
-            bool up2 = kb.IsKeyDown(Keys.Up) && !_prevKb.IsKeyDown(Keys.Up);
-            bool dn2 = kb.IsKeyDown(Keys.Down) && !_prevKb.IsKeyDown(Keys.Down);
-            var ts = _talkNpc.topics ?? new List<Topic>();
-            if (_talkText != null)
-            {
-                if (pressedSpace || pressedEnter || esc) _talkText = null;
-            }
-            else if (esc) { _talkNpc = null; _cam = new Vector2(_cam.X, MathF.Round(_cam.Y - 76f)); }
-            else
-            {
-                if (up2) _talkSel = (_talkSel + ts.Count - 1) % Math.Max(1, ts.Count);
-                if (dn2) _talkSel = (_talkSel + 1) % Math.Max(1, ts.Count);
-                if ((pressedEnter || pressedSpace) && ts.Count > 0)
-                {
-                    var t = ts[Math.Min(_talkSel, ts.Count - 1)];
-                    if (TopicReady(t))
-                    {
-                        _talkText = t.text;
-                        if (t.k == "press" || t.k == "press2")
-                        {
-                            string key = _talkNpc.name + "|" + t.label;
-                            if (!_confronted.Contains(key)) _confronted.Add(key);
-                        }
-                    }
-                }
-            }
+            UpdateTalk((float)dt);
             _prevKb = kb;
             base.Update(gt);
             return;
         }
+
+        // 暂停：Esc 只到这一层，再按一次才回去
+        if (_paused) { UpdatePause(); _prevKb = kb; base.Update(gt); return; }
+        // 过场、结局、苏醒页里 Esc 不抢戏，只在正常游玩时开暂停
+        if (_in.Back && !_showEnding && _cutKey == null && !_awake)
+        { OpenPause(); _prevKb = kb; base.Update(gt); return; }
 
         if (!_showCase)
         {
@@ -803,6 +785,7 @@ public partial class Game1 : Game
         DrawAbilityFx();
         DrawRevealFx();
         DrawHud();
+        if (_paused) DrawPause();
         DrawTouch();
         if (!IsActive) DrawFocusHint();
         if (_cutKey == null)
@@ -984,6 +967,8 @@ public partial class Game1 : Game
         _talkSel = 0;
         _talkText = null;
         _bubbleText = null;
+        _talkHover = -1;
+        try { _wheelPrev = Mouse.GetState().ScrollWheelValue; } catch { _wheelPrev = 0; }
         _cam = new Vector2(_cam.X, MathF.Round(_cam.Y + 76f));
     }
 
@@ -1378,28 +1363,30 @@ public partial class Game1 : Game
         if (_talkText != null)
         {
             foreach (var l in body) { PixelFont.Draw(_sb, l, tx, cy, new Color(246, 240, 226)); cy += 15; }
-            PixelFont.Draw(_sb, "空格 返回", x + w - 80, y + h - 20, new Color(146, 136, 118));
+            PixelFont.Draw(_sb, "点一下 或 空格 返回", x + w - 140, y + h - 20, new Color(146, 136, 118));
             return;
         }
 
-        int slots = 4;
-        int from = Math.Clamp(_talkSel - 1, 0, Math.Max(0, ts.Count - slots));
-        for (int slot = 0; slot < slots && from + slot < ts.Count; slot++)
+        var ts2 = n.topics ?? new List<Topic>();
+        if (ts2.Count == 0) return;
+        foreach (var (i, row) in TalkRows())
         {
-            int i = from + slot;
-            bool on = TopicReady(ts[i]);
+            bool on = TopicReady(ts2[i]);
             bool sel = i == _talkSel;
             if (sel)
             {
-                _sb.Draw(_px, new Rectangle(x + 152, cy - 3, w - 166, 18), new Color(on ? 62 : 32, on ? 53 : 30, on ? 31 : 26, 210));
-                _sb.Draw(_px, new Rectangle(x + 152, cy - 3, 2, 18), new Color(200, 166, 100, 235));
+                _sb.Draw(_px, row, new Color(on ? 62 : 32, on ? 53 : 30, on ? 31 : 26, 210));
+                _sb.Draw(_px, new Rectangle(row.X, row.Y, 2, row.Height), new Color(200, 166, 100, 235));
+            }
+            else if (i == _talkHover)
+            {
+                _sb.Draw(_px, row, new Color(38, 34, 24, 150));
             }
             var col = on ? new Color(238, 230, 212) : new Color(118, 112, 102);
-            PixelFont.Draw(_sb, ts[i].label, x + 160, cy, col);
-            if (!on) PixelFont.Draw(_sb, "缺证据", x + w - 58, cy, new Color(152, 92, 78));
-            cy += 19;
+            PixelFont.Draw(_sb, ts2[i].label, row.X + 8, row.Y + 4, col);
+            if (!on) PixelFont.Draw(_sb, "缺证据", x + w - 58, row.Y + 4, new Color(152, 92, 78));
         }
-        PixelFont.Draw(_sb, "上下 选   Enter 问   Esc 走开", tx, y + h - 20, new Color(146, 136, 118));
+        PixelFont.Draw(_sb, "上下 或 W S 选   点一下 问   Esc 走开", tx, y + h - 20, new Color(146, 136, 118));
     }
 
     void DrawHud()
