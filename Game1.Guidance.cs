@@ -115,7 +115,7 @@ public partial class Game1
         _sb.Draw(_px, new Rectangle(x, y + h - 1, w, 1), new Color(70, 62, 48, 170));
 
         PixelFont.Draw(_sb, $"今夜 · 第 {_layer} 层", x + 8, y + 6, new Color(226, 206, 166));
-        string t = "22:40";
+        string t = NightClock;   // v30：卡片上的钟要跟着夜里走，不是钉在 22:40
         PixelFont.Draw(_sb, t, x + w - 8 - PixelFont.Measure(t), y + 6, new Color(150, 138, 114));
 
         PixelFont.Draw(_sb, SituationLine(), x + 8, y + 24, new Color(238, 226, 200));

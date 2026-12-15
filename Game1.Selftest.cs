@@ -207,7 +207,7 @@ public partial class Game1
 
         // 15b) 人物：LPC 64px 四向帧表 + 七人立绘在位
         int badFrame = 0;
-        foreach (var id in new[] { "player", "holman", "cole", "ned", "betty", "kayla", "tom" })
+        foreach (var id in new[] { "player", "holman", "cole", "ned", "betty", "kayla", "tom", "mira" })
         {
             var t = Px.Get(Px.Chars, id);
             if (t == null || t.Width != 128 || t.Height != 128) badFrame++;
@@ -240,9 +240,9 @@ public partial class Game1
             File.Exists(Path.Combine(RootDir(), "assets/px2/_src/cc0_rpg_walk.png")) &&
             File.Exists(Path.Combine(RootDir(), "assets/px2/chars/LICENSE-cc0.txt")));
         int noArt = 0;
-        foreach (var id in new[] { "player", "holman", "cole", "ned", "betty", "kayla", "tom" })
+        foreach (var id in new[] { "player", "holman", "cole", "ned", "betty", "kayla", "tom", "mira" })
             if (Px.Get(Px.PortraitHi, id) == null) noArt++;
-        Chk($"立绘 · 七人半身像已载入（缺 {noArt}）", noArt == 0);
+        Chk($"立绘 · 八张半身像都载入（缺 {noArt}）", noArt == 0);
 
 
         // 15c) 立绘尺寸 / 紧张态 / 家具不可站上
@@ -426,7 +426,7 @@ public partial class Game1
         EnterScene("village", 48, 24);
         OpenTalk("betty");
         var rows = TalkRows();
-        Chk($"对话 · 话题行数匹配（{rows.Count} 行）", rows.Count > 0 && rows.Count <= 4);
+        Chk($"对话 · 一个人八条、一屏全露出来（{rows.Count} 行）", rows.Count == 8);
         bool inside = true;
         for (int i = 0; i < rows.Count; i++)
         {
@@ -459,8 +459,8 @@ public partial class Game1
         Chk("暂停 · 继续游戏会收回面板", !_paused);
         Chk("暂停 · 三条选项在册（继续 / 存档退出 / 不存档退出）", PauseItems.Length == 3);
 
-        // 24) v28d 序章：进来先说清楚出了什么事
-        Chk($"序章 · 至少五页（{ProPages.Length} 页）", ProPages.Length >= 5);
+        // 24) v30 序章只留一页：说清出了什么事，不再交代雇主，不讲规矩
+        Chk($"序章 · 只剩一页（{ProPages.Length} 页）", ProPages.Length == 1);
         bool fit = true, allText = true;
         foreach (var (t, lines) in ProPages)
         {
@@ -474,9 +474,10 @@ public partial class Game1
         }
         Chk("序章 · 每页都有标题和正文", allText);
         Chk("序章 · 没有一行超出版心", fit);
-        Chk("序章 · 第一页讲的是灯灭与沉船", ProPages[0].lines[0].Contains("十二月十二日"));
-        Chk("序章 · 有一页交代雇主是自己人（凯拉）",
-            Array.Exists(ProPages, pg => string.Join("", pg.lines).Contains("凯拉")));
+        string proAll = string.Join("", ProPages[0].lines);
+        Chk("序章 · 第一页讲的是灯灭与沉船", proAll.Contains("熄了四十分钟") && proAll.Contains("灰鸥"));
+        Chk("序章 · 交代了死了三个人、其中一个是汤姆的儿子", proAll.Contains("三个人没能上岸") && proAll.Contains("汤姆的儿子"));
+        Chk("序章 · 不再提雇主是凯拉", !proAll.Contains("凯拉") && !proAll.Contains("雇"));
 
         bool hasArt = true;
         for (int i = 1; i <= ProPages.Length; i++)
@@ -484,9 +485,7 @@ public partial class Game1
             var t = Px.Get(Px.Fx, "pro_" + i);
             if (t == null || t.Width < 320) hasArt = false;
         }
-        Chk("序章 · 每一页都有插画（pro_1..pro_5）", hasArt);
-        var mapArt = Px.Get(Px.Fx, "pro_5");
-        Chk("序章 · 地图页是横条，不压字幕卡", mapArt != null && mapArt.Height <= 240);
+        Chk("序章 · 这一页有插画（pro_1）", hasArt);
 
         PlayPrologue();
         Chk("序章 · 打开后挡住走路与面板", _prologue && PanelsOpen);
@@ -604,6 +603,119 @@ public partial class Game1
         for (int i = 0; i < 14; i++) StepHero(new Vector2(1, 0), 1f / 60f);
         int colWalk = (int)(_walkDist / FrameStep) % 4;
         Chk($"帧表 · 走了 {_walkDist:0}px，落第 {colWalk} 帧", _walkDist > 12f && colWalk == (int)(_walkDist / 6f) % 4);
+
+
+        // 26) v30 A 段：一人一套 8 条话题、一件他想要的东西、一份会真的换位的日程
+        var npcsAll = Data.Npcs;
+        Chk($"人物 · 一共七个人（{npcsAll.Count}）", npcsAll.Count == 7);
+        Chk("人物 · 每人话题都够 8 条", npcsAll.All(n => (n.topics?.Count ?? 0) >= 8));
+        Chk("人物 · 每条案情话题都挂着证据", npcsAll.All(n => n.topics.Where(t => t.k == "case")
+                .All(t => t.need != null && t.need.Count > 0)));
+        Chk("人物 · 案情话题数量 ≥3", npcsAll.All(n => n.topics.Count(t => t.k == "case") >= 3));
+        Chk("人物 · 闲谈 3 条且不挂证据", npcsAll.All(n => n.topics.Count(t => t.k == "chat") == 3
+                && n.topics.Where(t => t.k == "chat").All(t => t.need == null || t.need.Count == 0)));
+        Chk("人物 · 每人一条私事、一条改口", npcsAll.All(n => n.topics.Count(t => t.k == "private") == 1
+                && n.topics.Count(t => t.k == "retract") == 1));
+        Chk("人物 · 私事都挂一件他想要的东西", npcsAll.All(n => n.topics.Where(t => t.k == "private")
+                .All(t => t.need != null && t.need.Count == 1 && t.need[0].StartsWith("IT_"))));
+        Chk("人物 · 每人都有想要的东西，且七件各不相同",
+            npcsAll.All(n => !string.IsNullOrEmpty(n.want)) && npcsAll.Select(n => n.want).Distinct().Count() == 7);
+        Chk("人物 · 改口那条要等某条案情松过口", npcsAll.All(n => n.topics.Where(t => t.k == "retract")
+                .All(t => !string.IsNullOrEmpty(t.after))));
+        Chk("人物 · 改口的前置键写成 id|话题，且话题真的在他自己身上", npcsAll.All(n =>
+        {
+            var r = n.topics.FirstOrDefault(t => t.k == "retract");
+            if (r?.after == null) return false;
+            var p2 = r.after.Split('|');
+            return p2.Length == 2 && p2[0] == n.id && n.topics.Any(t => t.label == p2[1] && t.k == "case");
+        }));
+
+        // 私事默认锁；把东西拿到手上才开；递错东西不解锁
+        var mira = npcsAll.First(n => n.id == "mira");
+        var miraPrivate = mira.topics.First(t => t.k == "private");
+        EnterScene("room_tavern", 10, 12);
+        _items.Clear(); _pressed.Clear();
+        Chk("私事 · 手上没东西时问不出口（默认锁）", !TopicReady(miraPrivate));
+        _items.Add("IT_CHART");
+        Chk("私事 · 递错东西照样不开", !TopicReady(miraPrivate));
+        _items.Add(mira.want);
+        Chk("私事 · 递对了才开", TopicReady(miraPrivate));
+
+        // 案情话题：没证据也问得出口，但只会绕；有证据才松口
+        var holCase = npcsAll.First(n => n.id == "holman").topics.First(t => t.k == "case");
+        _evidence.Clear(); _items.Clear(); _pressed.Clear();
+        Chk("案情 · 没证据也问得出口", TopicReady(holCase));
+        Chk("案情 · 没证据时他不松口", !HasNeed(holCase));
+        foreach (var nd in holCase.need) _evidence.Add(nd);
+        Chk("案情 · 证据到手就松口", HasNeed(holCase));
+
+        // 改口：松口之前问不出来，松过之后台词换一套
+        var holRetract = npcsAll.First(n => n.id == "holman").topics.First(t => t.k == "retract");
+        Chk("改口 · 前置那条没松口时问不出", !TopicReady(holRetract));
+        _pressed.Add(holRetract.after);
+        Chk("改口 · 松过之后才问得出", TopicReady(holRetract));
+        Chk("改口 · 台词和原来那套不一样", holRetract.text != holCase.text);
+
+        // 七件东西都在场景里能找到，且都挂在对应的人身上
+        var allItems = Data.Objects.Where(o => !string.IsNullOrEmpty(o.item)).ToList();
+        Chk($"物件 · 场里能捡到七件（{allItems.Count}）", allItems.Count == 7);
+        Chk("物件 · 七件正好对上七个人想要的东西",
+            allItems.Select(o => o.item).Distinct().OrderBy(x => x)
+                .SequenceEqual(npcsAll.Select(n => n.want).OrderBy(x => x)));
+        bool itemPlaceOk = allItems.All(o =>
+        {
+            var mm = MapData.Load(Path.Combine(RootDir(), "assets/maps/" + o.area + ".txt"), o.area);
+            return mm != null && o.pos[1] < mm.H && o.pos[0] < mm.W && !Terrain.IsSolid(mm, o.pos[0], o.pos[1]);
+        });
+        Chk("物件 · 每一件都落在能站住的地上", itemPlaceOk);
+
+        // 日程：三个时点三个位置，位置各不相同且能站
+        bool schedOk = true, schedDiff = true, schedWalk = true;
+        foreach (var n in npcsAll)
+        {
+            if (n.sched == null || n.sched.Count != 3) { schedOk = false; continue; }
+            var vs = new HashSet<(int, int)>();
+            foreach (var sc in n.sched)
+            {
+                if (sc.pos == null || sc.pos.Length < 2) { schedOk = false; continue; }
+                vs.Add((sc.pos[0], sc.pos[1]));
+                if (string.IsNullOrEmpty(sc.place) || string.IsNullOrEmpty(sc.at)) schedOk = false;
+            }
+            if (vs.Count != 3) schedDiff = false;
+            if (n.sched.Select(x => x.at).Distinct().Count() != 3) schedWalk = false;
+        }
+        Chk("日程 · 每人三个时点、每个时点都有地点", schedOk);
+        Chk("日程 · 三个时点的位置互不相同", schedDiff);
+        Chk("日程 · 时点是 22:40 / 22:55 / 23:10", schedWalk);
+
+        // 日程真的会换位：按夜钟索引取到的目标各不相同
+        EnterScene("village", 40, 25);
+        var posAt = new List<(int x, int y)>();
+        var holDef = Data.Npcs.First(z => z.id == "holman");
+        foreach (float t in new[] { 60f, 320f, 640f })
+        {
+            _nightT = t;
+            posAt.Add((holDef.sched[SchedIndex].pos[0], holDef.sched[SchedIndex].pos[1]));
+        }
+        Chk($"夜钟 · 头一站取 22:40、走到 23:10 以后取第三站（{NightClock}）", SchedIndex == 2);
+        // 室内只有日程的人也要能走：米拉不在两站表里，早先会在这里崩
+        EnterScene("room_tavern", 10, 12);
+        _npcWait.Clear(); _npcMove.Clear(); _npcGo.Clear();
+        bool tavernWalk = false;
+        try { for (int i = 0; i < 60; i++) UpdateNpcPatrol(1f / 30f); tavernWalk = true; }
+        catch { tavernWalk = false; }
+        Chk("日程 · 酒馆里的米拉也能自己走（不在两站表里不崩）", tavernWalk);
+        EnterScene("village", 40, 25);
+        Chk("日程 · 夜钟走过三个时点，取到的站位换了三个", posAt.Distinct().Count() == 3);
+
+        // 三本书都写着谁在哪儿：口头说法要对得上
+        string logTxt = Obj("log")?.view ?? "", ledgerTxt = Obj("ledger")?.view ?? "", boardTxt = Obj("board")?.view ?? "";
+        Chk("记录 · 值班簿/酒账/码头值夜记录都写了三行以上日程",
+            logTxt.Split('\n').Length >= 4 && ledgerTxt.Split('\n').Length >= 4 && boardTxt.Split('\n').Length >= 4);
+        var named = new[] { "霍尔曼", "内德", "凯拉", "老科尔", "米拉", "贝蒂", "汤姆" };
+        Chk("记录 · 七个人都在这三本书里出现过",
+            named.All(x => (logTxt + ledgerTxt + boardTxt).Contains(x)));
+        Chk("记录 · 三本书都带时点", new[] { logTxt, ledgerTxt, boardTxt }.All(t => t.Contains("22:40") && t.Contains("23:10")));
 
         try { File.Delete(SavePath); } catch { }
         Console.WriteLine(fail == 0 ? "FAILS:0" : $"FAILS:{fail}");

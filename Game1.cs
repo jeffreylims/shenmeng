@@ -87,14 +87,18 @@ public partial class Game1 : Game
     readonly bool _demoRecord;
     string _at;
     readonly bool _demoLook;
+    readonly string _demoGive, _demoAsk;
     readonly bool _demoPause;
     readonly int _demoPro;
     Vector2 _walkDir = Vector2.Zero;
     public Game1(string shotPath = null, int shotFrames = 0, string startScene = "village", bool demoTalk = false,
         bool demoCase = false, string at = null, string walk = null, bool noNarr = false, bool doSave = false, string demoConfront = null, string demoEnding = null,
-        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false, bool demoTouch = false, bool demoLook = false, bool demoPause = false, int demoPro = 0)
+        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false, bool demoTouch = false, bool demoLook = false, bool demoPause = false, int demoPro = 0, string demoGive = null, string demoAsk = null, float demoClock = -1f)
     {
         _demoLook = demoLook;
+        _demoGive = demoGive;
+        _demoAsk = demoAsk;
+        if (demoClock >= 0f) _nightT = demoClock;
         _demoPause = demoPause;
         _demoPro = demoPro;
         _demoBrief = demoBrief;
@@ -233,6 +237,18 @@ public partial class Game1 : Game
         }
         if (_demoTalk) TryInteract();
         if (_demoBrief) { SeedFakeClue(); StartBriefing(); _briefT = 1.2f; }
+        if (_demoGive != null) { _items.Add(_demoGive); ShowToast("捡到：" + _demoGive); }
+        if (_demoAsk != null)
+        {
+            var parts = _demoAsk.Split('|');
+            if (parts.Length == 2)
+            {
+                OpenTalk(parts[0]);
+                var tp = _talkNpc?.topics;
+                int idx = tp == null ? -1 : tp.FindIndex(t => t.label == parts[1]);
+                if (idx >= 0) { for (int k = 0; k <= idx && idx < tp.Count; k++) TalkAsk(idx, false); }
+            }
+        }
         if (_demoMap) _dreamMap = true;
         if (_demoCut == "prologue")
         {
@@ -383,6 +399,8 @@ public partial class Game1 : Game
             || gp.ThumbSticks.Left != Vector2.Zero || gp.ThumbSticks.Right != Vector2.Zero
             || gp.IsButtonDown(Buttons.A) || gp.IsButtonDown(Buttons.B) || gp.IsButtonDown(Buttons.Start);
         _idleT = anyInput ? 0f : _idleT + (float)dt;
+        _nightT += (float)dt;
+        if (_itemT > 0f) _itemT -= (float)dt;
         _focusHint = !NoFocus && _idleT > 1.5f && _in.Move != Vector2.Zero;
 
         if (_prologue)
@@ -790,7 +808,29 @@ public partial class Game1 : Game
 
     const float WalkSpeed = 120f;
     const float FrameStep = 6f;            // 每走 6px 换一帧
-    public static bool NoFocus;            // --nofocus：远程/无窗管会话里连提示都不要
+    public static bool NoFocus;
+
+    // ---- v30：夜里的钟、手上的东西、松过口的话 ----
+    public const int NightStart = 22 * 60 + 40;                 // 22:40
+    float _nightT;
+    const float MinsPerSec = 0.05f;                              // 1 秒走 3 秒的钟：22:40 到 23:10 要真走十分钟
+    public int NightMinute => Math.Min(NightStart + (int)(_nightT * MinsPerSec), 23 * 60 + 59);
+    public string NightClock => $"{(NightMinute / 60) % 24:00}:{NightMinute % 60:00}";
+    /// <summary>0 = 22:40 那一站，1 = 22:55，2 = 23:10</summary>
+    public int SchedIndex => NightMinute >= 23 * 60 + 10 ? 2 : NightMinute >= 22 * 60 + 55 ? 1 : 0;
+
+    readonly HashSet<string> _items = new();     // 捡到手上的东西
+    readonly HashSet<string> _pressed = new();   // 已经松过口的话（"名字|话题"）
+    readonly HashSet<string> _spoken = new();    // 已经问过一遍的话
+    string _itemToast;
+    float _itemT;
+    bool _abilityTut;
+
+    public void ShowToast(string text, float sec = 2.6f)
+    {
+        _itemToast = text;
+        _itemT = sec;
+    }            // --nofocus：远程/无窗管会话里连提示都不要
 
     bool Blocked(Vector2 p)
     {
@@ -974,6 +1014,8 @@ public partial class Game1 : Game
             bool fresh = !string.IsNullOrEmpty(obj.ev) && !known && !gated;
             _bubbleName = fresh ? "记入案卷 · " + obj.name : obj.name;
             _bubbleText = gated && !known ? obj.view + "\n（只看得见表皮，再往里就糊了。）" : obj.view;
+            if (!string.IsNullOrEmpty(obj.item) && _items.Add(obj.item))
+                ShowToast("捡到：" + obj.name + "　（可以递给某个人）");
             if (fresh)
             {
                 _evidence.Add(obj.ev);
@@ -1054,7 +1096,12 @@ public partial class Game1 : Game
         _cam = new Vector2(_cam.X, _cam.Y + 76f);
     }
 
-    bool TopicReady(Topic t) => t.need == null || t.need.Count == 0 || t.need.All(n => _evidence.Contains(n));
+    bool HasNeed(Topic t) => t.need == null || t.need.Count == 0 || t.need.All(n => _evidence.Contains(n) || _items.Contains(n));
+
+    /// <summary>案情话题永远问得出口（没东西他就绕）；私事要先把东西递到手上；改口要前置那条松过。</summary>
+    bool TopicReady(Topic t)
+        => (t.k != "private" || HasNeed(t))
+           && (string.IsNullOrEmpty(t.after) || _pressed.Contains(t.after));
 
     string SavePath => Path.Combine(RootDir(), "save.json");
 
@@ -1408,8 +1455,8 @@ public partial class Game1 : Game
     {
         var n = _talkNpc;
         var ts = n.topics ?? new List<Topic>();
-        int h = 176, x = 24, w = 592, y = 306 - h;
-        int tx = x + 156, tw2 = 592 - 156 - 14;
+        int h = TalkH, x = 24, w = TalkW, y = 306 - h;
+        int tx = x + 156, tw2 = TalkW - 156 - 14;
         var say = PixelFont.Wrap(n.say, tw2);
         var body = _talkText != null ? PixelFont.Wrap(_talkText, tw2) : null;
 
@@ -1466,8 +1513,14 @@ public partial class Game1 : Game
                 _sb.Draw(_px, row, new Color(38, 34, 24, 150));
             }
             var col = on ? new Color(238, 230, 212) : new Color(118, 112, 102);
-            PixelFont.Draw(_sb, ts2[i].label, row.X + 8, row.Y + 4, col);
-            if (!on) PixelFont.Draw(_sb, "缺证据", x + w - 58, row.Y + 4, new Color(152, 92, 78));
+            PixelFont.Draw(_sb, ts2[i].label, row.X + 8, row.Y + 3, col);
+            string hint = null;
+            var tone2 = new Color(152, 92, 78);
+            if (ts2[i].k == "private" && !HasNeed(ts2[i])) hint = "手上没东西";
+            else if (!string.IsNullOrEmpty(ts2[i].after) && !_pressed.Contains(ts2[i].after)) hint = "还没松口";
+            else if (ts2[i].k == "case" && !HasNeed(ts2[i])) { hint = "问不出实话"; tone2 = new Color(126, 106, 90); }
+            if (hint != null)
+                PixelFont.Draw(_sb, hint, x + w - 12 - PixelFont.Measure(hint), row.Y + 3, tone2);
         }
         PixelFont.Draw(_sb, "上下 或 W S 选   点一下 问   Esc 走开", tx, y + h - 20, new Color(146, 136, 118));
     }
@@ -1484,7 +1537,7 @@ public partial class Game1 : Game
         _sb.Draw(_px, new Rectangle(8, 8, tw + 12, 20), new Color(0, 0, 0, (int)(150 * 0.75f)));
         PixelFont.Draw(_sb, title, 14, 11, new Color(246, 238, 222));
 
-        string sub = "第一夜 · 22:40";
+        string sub = "第一夜 · " + NightClock;
         int sw = PixelFont.Measure(sub);
         _sb.Draw(_px, new Rectangle(8, 28, sw + 12, 18), new Color(0, 0, 0, 110));
         PixelFont.Draw(_sb, sub, 14, 30, new Color(206, 186, 140));
@@ -1507,6 +1560,13 @@ public partial class Game1 : Game
 
         if (_showCase) { DrawCase(); return; }
         if (_talkNpc != null) { DrawTalk(); return; }
+
+        if (_itemT > 0f && !string.IsNullOrEmpty(_itemToast) && PixelFont.Ready)
+        {
+            int tw2 = PixelFont.Measure(_itemToast);
+            _sb.Draw(_px, new Rectangle(VW / 2 - tw2 / 2 - 6, VH - 54, tw2 + 12, 18), new Color(12, 12, 10, 190));
+            PixelFont.Draw(_sb, _itemToast, VW / 2 - tw2 / 2, VH - 52, new Color(232, 208, 150));
+        }
 
         string line = SceneNarration();
         if (_bubbleText != null) { DrawBubble(); }

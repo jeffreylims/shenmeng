@@ -19,14 +19,25 @@ public class ObjDef
     public string ev { get; set; }
     public string cat { get; set; }
     public bool fake { get; set; }
+    public string item { get; set; }      // 可以捡起来、能递给某个人的东西
+}
+
+public class Sched
+{
+    public string at { get; set; }        // "22:40"
+    public int[] pos { get; set; }        // 到这个点他站在哪格
+    public string place { get; set; }     // 记录本上写的叫法
 }
 
 public class Topic
 {
-    public string k { get; set; }
+    public string k { get; set; }         // chat 闲谈 / case 案情 / private 私事 / retract 改口
     public string label { get; set; }
-    public List<string> need { get; set; }
+    public List<string> need { get; set; } // 证据 id 或捡到的 item id
+    public string after { get; set; }      // 要先让某条松口（"名字|话题"）才问得动
     public string text { get; set; }
+    public string text2 { get; set; }      // 松口之后再问一遍，说的就不是原来那套了
+    public string avoid { get; set; }      // 手上没东西时，他只会这样绕
 }
 
 public class NpcDef
@@ -38,6 +49,8 @@ public class NpcDef
     public string role { get; set; }
     public string say { get; set; }
     public string doing { get; set; }   // 走近时头顶那行"他在干嘛"
+    public string want { get; set; }    // 他想要的东西（item id）
+    public List<Sched> sched { get; set; } = new();   // 三个时点、三个地方
     public List<string> idle { get; set; }
     public string echo { get; set; }
     public List<Topic> topics { get; set; } = new();

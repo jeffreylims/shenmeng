@@ -17,7 +17,7 @@ public partial class Game1
     int _pauseHover = -1;
     int _wheelPrev;
 
-    static readonly int TalkW = 592, TalkH = 176;
+    static readonly int TalkW = 592, TalkH = 214;
     static int TalkX => 24;
     static int TalkY => 306 - TalkH;
     static int TalkTextW => TalkW - 156 - 14;
@@ -32,13 +32,13 @@ public partial class Game1
         var ts = _talkNpc.topics ?? new List<Topic>();
         if (ts.Count == 0) return rows;
         int say = PixelFont.Wrap(_talkNpc.say, TalkTextW).Count;
-        int cy = TalkY + 26 + say * 15 + 13;
-        const int slots = 4;
-        int from = Math.Clamp(_talkSel - 1, 0, Math.Max(0, ts.Count - slots));
+        int cy = TalkY + 26 + say * 15 + 12;
+        const int slots = 8;          // v30：一人八条，一屏就能全看见，不用滚
+        int from = Math.Clamp(_talkSel - 3, 0, Math.Max(0, ts.Count - slots));
         for (int s = 0; s < slots && from + s < ts.Count; s++)
         {
-            rows.Add((from + s, new Rectangle(TalkX + 152, cy - 3, TalkW - 166, 18)));
-            cy += 19;
+            rows.Add((from + s, new Rectangle(TalkX + 152, cy - 3, TalkW - 166, 16)));
+            cy += 17;
         }
         return rows;
     }
@@ -60,19 +60,45 @@ public partial class Game1
     }
 
     /// <summary>问这一条。缺证据就问不动，给一声闷响当反馈。</summary>
-    bool TalkAsk(int idx)
+    bool TalkAsk(int idx, bool sfx = true)
     {
         var ts = _talkNpc?.topics;
         if (ts == null || ts.Count == 0) return false;
         var t = ts[Math.Clamp(idx, 0, ts.Count - 1)];
         if (!TopicReady(t)) { Sfx.Play("wrong", 0.5f); return false; }
-        _talkText = t.text;
-        Sfx.Play("look", 0.35f);
-        if (t.k == "press" || t.k == "press2")
+
+        string key = _talkNpc.id + "|" + t.label;   // 用 id 不用名字：改了名字也不至于断掉
+        bool again = _spoken.Contains(key);
+
+        if (t.k == "case" && !HasNeed(t))
         {
-            string key = _talkNpc.name + "|" + t.label;
-            if (!_confronted.Contains(key)) _confronted.Add(key);
+            // 没东西，他不说实话，只绕一句
+            _talkText = string.IsNullOrEmpty(t.avoid) ? "那晚我睡下了。别的记不清。" : t.avoid;
+            _spoken.Add(key);
+            Sfx.Play("wrong", 0.45f);
+            return true;
         }
+
+        if (t.k == "chat")
+        {
+            // 闲谈：每次都换一句，说不完也不消耗
+            var idle = _talkNpc.idle;
+            _talkText = idle != null && idle.Count > 0
+                ? idle[Random.Shared.Next(idle.Count)]
+                : t.text;
+        }
+        else if (again && !string.IsNullOrEmpty(t.text2))
+            _talkText = t.text2;          // 松口之后再说，就不是原来那套了
+        else
+            _talkText = t.text;
+
+        _spoken.Add(key);
+        if (t.k == "case") _pressed.Add(key);   // 松口：永久记账
+        Sfx.Play("look", 0.35f);
+
+        // 老存档/老数据的对质计数还认那两个 key
+        if (t.k == "press" || t.k == "press2")
+            if (!_confronted.Contains(key)) _confronted.Add(key);
         return true;
     }
 

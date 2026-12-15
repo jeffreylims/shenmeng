@@ -17,7 +17,8 @@ public static class Program
         string confront = null, ending = null, ability = null;
         int stable = -1, proPage = 0;
         bool selftest = false, caseEmpty = false, brief = false, dreamMap = false, demoCycle = false, demoChoice = false, demoRecord = false, demoTouch = false, demoLook = false, demoPause = false;
-        string demoOutcome = null, demoCut = null;
+        string demoOutcome = null, demoCut = null, give = null, ask = null;
+        float clock = -1f;
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--shot" && i + 1 < args.Length) shot = args[++i];
@@ -47,6 +48,9 @@ public static class Program
             else if (args[i] == "--pause") demoPause = true;
             else if (args[i] == "--pro") proPage = int.Parse(args[++i]);
             else if (args[i] == "--nofocus") Game1.NoFocus = true;
+            else if (args[i] == "--give" && i + 1 < args.Length) give = args[++i];
+            else if (args[i] == "--ask" && i + 1 < args.Length) ask = args[++i];
+            else if (args[i] == "--clock" && i + 1 < args.Length) clock = float.Parse(args[++i]);
         }
         if (selftest)
         {
@@ -54,7 +58,7 @@ public static class Program
             g.Run();
             return;
         }
-        using var game = new Game1(shot, frames, scene, talk, caseFile, at, walk, noNarr, doSave, confront, ending, ability, stable, false, caseEmpty, brief, dreamMap, demoCycle, demoChoice, demoOutcome, demoCut, demoRecord, demoTouch, demoLook, demoPause, proPage);
+        using var game = new Game1(shot, frames, scene, talk, caseFile, at, walk, noNarr, doSave, confront, ending, ability, stable, false, caseEmpty, brief, dreamMap, demoCycle, demoChoice, demoOutcome, demoCut, demoRecord, demoTouch, demoLook, demoPause, proPage, give, ask, clock);
         game.Run();
     }
 }
