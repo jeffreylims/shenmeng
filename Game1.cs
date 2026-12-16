@@ -319,7 +319,8 @@ public partial class Game1 : Game
         ["room_store"] = ("village", 48, 22),
         ["room_kayla"] = ("village", 60, 22),
         ["room_office"] = ("village", 15, 51),
-        ["room_engine"] = ("room_office", 10, 11)
+        ["room_engine"] = ("room_office", 10, 11),
+        ["room_lamp"] = ("room_engine", 16, 10)
     };
 
     void BuildNpcs()
@@ -586,6 +587,14 @@ public partial class Game1 : Game
         if (_talkNpc != null)
         {
             UpdateTalk((float)dt);
+            _prevKb = kb;
+            base.Update(gt);
+            return;
+        }
+        if (_openObj != null)
+        {
+            _moveTo = null; _walking = false;
+            UpdateOpen((float)dt);
             _prevKb = kb;
             base.Update(gt);
             return;
@@ -945,6 +954,7 @@ public partial class Game1 : Game
                 "room_tavern" => "灰角 · 酒馆",
                 "room_office" => "灯塔 · 值班室",
                 "room_engine" => "灯塔 · 机房",
+                "room_lamp" => "灯塔 · 灯室",
                 "room_store" => "灰角 · 杂货铺",
                 "room_kayla" => "凯拉的家",
                 "island" => "礁石滩",
@@ -980,6 +990,7 @@ public partial class Game1 : Game
         foreach (var o in Data.Objects)
         {
             if (o.area != _scene || o.pos == null || o.pos.Length < 2) continue;
+            if (o.tide == "low" && !TideLow) continue;      // 涨潮时水底下那三件不看
             var c = new Vector2(o.pos[0] * T + T * 0.5f, o.pos[1] * T + T * 0.5f);
             float d = Vector2.Distance(_heroPos, c);
             if (d < bd) { bd = d; best = o; }
@@ -1009,6 +1020,15 @@ public partial class Game1 : Game
         }
         if (obj != null)
         {
+            // 铁梯：走近按上，人跟着上灯室
+            if (!string.IsNullOrEmpty(obj.climb))
+            {
+                EnterScene(obj.climb, 9, 12);
+                return;
+            }
+            // 能打开的东西：拉开一格格翻，不是"看一眼"
+            if (OpensTo(obj)) { OpenContainer(obj); return; }
+
             bool gated = !string.IsNullOrEmpty(obj.ev) && Dream.IsGated(obj.ev);
             bool known = !string.IsNullOrEmpty(obj.ev) && _evidence.Contains(obj.ev);
             bool fresh = !string.IsNullOrEmpty(obj.ev) && !known && !gated;
@@ -1538,7 +1558,7 @@ public partial class Game1 : Game
         _sb.Draw(_px, new Rectangle(8, 8, tw + 12, 20), new Color(0, 0, 0, (int)(150 * 0.75f)));
         PixelFont.Draw(_sb, title, 14, 11, new Color(246, 238, 222));
 
-        string sub = "第一夜 · " + NightClock;
+        string sub = "第一夜 · " + NightClock + (_scene == "island" ? (TideLow ? "　潮位·退" : "　潮位·涨") : "");
         int sw = PixelFont.Measure(sub);
         _sb.Draw(_px, new Rectangle(8, 28, sw + 12, 18), new Color(0, 0, 0, 110));
         PixelFont.Draw(_sb, sub, 14, 30, new Color(206, 186, 140));
@@ -1560,6 +1580,7 @@ public partial class Game1 : Game
         }
 
         if (_showCase) { DrawCase(); return; }
+        if (_openObj != null) { DrawOpen(); return; }
         if (_talkNpc != null) { DrawTalk(); return; }
 
         if (_itemT > 0f && !string.IsNullOrEmpty(_itemToast) && PixelFont.Ready)
@@ -1731,6 +1752,7 @@ public partial class Game1 : Game
         {
             if (o.area != _map.Name) continue;
             if (o.pos == null || o.pos.Length < 2) continue;
+            if (o.tide == "low" && !TideLow) continue;    // 涨潮就沉回水里
             var tex = Px.Get(Px.Objs, ObjKind(o.kind)) ?? Px.Get(Px.Props, o.kind);
             if (tex == null)
             {

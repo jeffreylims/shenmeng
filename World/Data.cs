@@ -5,6 +5,13 @@ using System.Text.Json;
 
 namespace 深梦物语;
 
+public class Hold
+{
+    public string name { get; set; }     // 柜子里这一件叫什么
+    public string text { get; set; }     // 翻开之后看到的那句话
+    public string item { get; set; }     // 能拿走的，写 IT_*
+}
+
 public class ObjDef
 {
     public string id { get; set; }
@@ -20,6 +27,9 @@ public class ObjDef
     public string cat { get; set; }
     public bool fake { get; set; }
     public string item { get; set; }      // 可以捡起来、能递给某个人的东西
+    public List<Hold> open { get; set; }  // 能打开的柜子/抽屉/箱子：里头一件件翻
+    public string tide { get; set; }      // "low" = 只有退潮时才露出来
+    public string climb { get; set; }     // 铁梯：走近按上，换场景
 }
 
 public class Sched

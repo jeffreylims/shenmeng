@@ -134,7 +134,7 @@ public partial class Game1
     /// <summary>指向当前该去的地方；出了屏幕就在边上给箭头。</summary>
     void DrawGuide()
     {
-        if (_briefing || _showCase || _showEnding || _awake || _talkNpc != null) return;
+        if (_briefing || _showCase || _showEnding || _awake || _talkNpc != null || _openObj != null) return;
         var t = GuideTarget();
         if (t == null) return;
         var (pos, label) = t.Value;

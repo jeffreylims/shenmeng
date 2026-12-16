@@ -657,11 +657,16 @@ public partial class Game1
         Chk("改口 · 台词和原来那套不一样", holRetract.text != holCase.text);
 
         // 七件东西都在场景里能找到，且都挂在对应的人身上
-        var allItems = Data.Objects.Where(o => !string.IsNullOrEmpty(o.item)).ToList();
-        Chk($"物件 · 场里能捡到七件（{allItems.Count}）", allItems.Count == 7);
+        // 七件东西有的在地上、有的在柜子里，两边合起来要正好七件、正好对上七个人
+        var floorItems = Data.Objects.Where(o => !string.IsNullOrEmpty(o.item)).ToList();
+        var boxItems = Data.Objects.Where(o => o.open != null)
+            .SelectMany(o => o.open).Where(h => !string.IsNullOrEmpty(h.item)).ToList();
+        var allItemIds = floorItems.Select(o => o.item).Concat(boxItems.Select(h => h.item)).ToList();
+        Chk($"物件 · 地上 {floorItems.Count} 件 + 柜子里 {boxItems.Count} 件 = 七件",
+            allItemIds.Count == 7 && allItemIds.Distinct().Count() == 7);
         Chk("物件 · 七件正好对上七个人想要的东西",
-            allItems.Select(o => o.item).Distinct().OrderBy(x => x)
-                .SequenceEqual(npcsAll.Select(n => n.want).OrderBy(x => x)));
+            allItemIds.OrderBy(x => x).SequenceEqual(npcsAll.Select(n => n.want).OrderBy(x => x)));
+        var allItems = floorItems;
         bool itemPlaceOk = allItems.All(o =>
         {
             var mm = MapData.Load(Path.Combine(RootDir(), "assets/maps/" + o.area + ".txt"), o.area);
@@ -716,6 +721,72 @@ public partial class Game1
         Chk("记录 · 七个人都在这三本书里出现过",
             named.All(x => (logTxt + ledgerTxt + boardTxt).Contains(x)));
         Chk("记录 · 三本书都带时点", new[] { logTxt, ledgerTxt, boardTxt }.All(t => t.Contains("22:40") && t.Contains("23:10")));
+
+
+        // 27) v30 B 段：能打开的柜子 · 潮汐 · 灯室
+        var boxes = Data.Objects.Where(o => o.open != null && o.open.Count > 0).ToList();
+        Chk($"容器 · 一共 8 个能打开的东西（{boxes.Count}）", boxes.Count == 8);
+        Chk("容器 · 每个都装 2–3 件且没有空的",
+            boxes.All(b => b.open.Count >= 2 && b.open.Count <= 3
+                && b.open.All(h => !string.IsNullOrWhiteSpace(h.name) && !string.IsNullOrWhiteSpace(h.text))));
+        Chk("容器 · 每个里头至少有一件与案无关的生活物（不带 IT_）",
+            boxes.All(b => b.open.Any(h => string.IsNullOrEmpty(h.item))));
+        Chk("容器 · 八个分在至少五个不同场景",
+            boxes.Select(b => b.area).Distinct().Count() >= 5);
+        bool boxPlace = boxes.All(b =>
+        {
+            var mm = MapData.Load(Path.Combine(RootDir(), "assets/maps/" + b.area + ".txt"), b.area);
+            if (mm == null || b.pos == null || b.pos.Length < 2) return false;
+            int bx = b.pos[0], by = b.pos[1];
+            // 容器本身可以是实心家具，但旁边得站得住人（上下左右有一格不是实心）
+            return !Terrain.IsSolid(mm, bx - 1, by) || !Terrain.IsSolid(mm, bx + 1, by)
+                || !Terrain.IsSolid(mm, bx, by - 1) || !Terrain.IsSolid(mm, bx, by + 1);
+        });
+        Chk("容器 · 每个旁边都站得住人", boxPlace);
+
+        // 打开柜子、把里头的东西拿出来
+        EnterScene("room_office", 15, 6);
+        _items.Clear(); _taken.Clear();
+        var cab = Data.Objects.First(o => o.id == "cab_office");
+        OpenContainer(cab);
+        Chk("容器 · 拉开就是内容列表，不是一句话", _openObj == cab && _openText == null);
+        OpenChoose(0);
+        Chk("容器 · 翻到有东西那条，手上就多了袖扣", _items.Contains("IT_CUFFLINK") && _taken.Contains("cab_office|0"));
+        Chk("容器 · 同一件东西不会拿两次", _taken.Count == 1);
+        CloseContainer();
+        Chk("容器 · 收起来以后面板关掉", _openObj == null);
+
+        // 潮汐：20 分钟一轮，退潮才看得见水线底下那三件
+        _nightT = 0f;
+        bool tideLow0 = TideLow;
+        _nightT = 300f;                    // 过了 15 分钟，涨潮
+        bool tideHigh = !TideLow;
+        _nightT = 820f;                    // 40 分钟以后，又退回去
+        bool tideBack = TideLow;
+        Chk($"潮汐 · 一轮 20 分钟、两态能来回切（{tideLow0}/{tideHigh}/{tideBack}）", tideLow0 && tideHigh && tideBack);
+        var tideObjs = Data.Objects.Where(o => o.tide == "low").ToList();
+        Chk($"潮汐 · 退潮露出三件（{tideObjs.Count}）", tideObjs.Count == 3);
+        EnterScene("island", 12, 10);
+        _nightT = 0f;                       // 退潮
+        bool seenLow = tideObjs.Any(o => NearestObj(300f)?.id == o.id || NearestObj(300f) != null);
+        bool canSeeLow = false;
+        StandAt(Data.Objects.First(o => o.id == "tidebones"));
+        canSeeLow = NearestObj(30f) != null;
+        _nightT = 300f;                     // 涨潮
+        bool canSeeHigh = NearestObj(30f) != null;
+        Chk("潮汐 · 退潮能看，涨潮就看不见了", canSeeLow && !canSeeHigh);
+
+        // 灯室：铁梯按上去，三样都在
+        EnterScene("room_engine", 16, 10);
+        var lad = NearestObj(30f);
+        Chk("灯室 · 机房里那截铁梯能按（climb）", lad != null && lad.climb == "room_lamp");
+        EnterScene("room_lamp", 9, 12);
+        var lampObjs = Data.Objects.Where(o => o.area == "room_lamp").ToList();
+        Chk($"灯室 · 场景能进去，里头有三样（{lampObjs.Count}）", _scene == "room_lamp" && lampObjs.Count == 3);
+        Chk("灯室 · 三样是灯芯、油壶、暗号镜",
+            lampObjs.Any(o => o.name.Contains("灯芯")) && lampObjs.Any(o => o.name.Contains("油"))
+            && lampObjs.Any(o => o.name.Contains("镜")));
+        Chk("灯室 · 出口回得去机房", RoomExit.ContainsKey("room_lamp") && RoomExit["room_lamp"].scene == "room_engine");
 
         try { File.Delete(SavePath); } catch { }
         Console.WriteLine(fail == 0 ? "FAILS:0" : $"FAILS:{fail}");

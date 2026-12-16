@@ -583,5 +583,41 @@
   "w": 1,
   "h": 1,
   "solid": false
+ },
+ {
+  "kind": "lamp",
+  "room": "room_lamp",
+  "x": 11,
+  "y": 5,
+  "w": 2,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "table",
+  "room": "room_lamp",
+  "x": 4,
+  "y": 4,
+  "w": 2,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "shelf",
+  "room": "room_lamp",
+  "x": 19,
+  "y": 10,
+  "w": 2,
+  "h": 2,
+  "solid": true
+ },
+ {
+  "kind": "rug",
+  "room": "room_lamp",
+  "x": 9,
+  "y": 11,
+  "w": 5,
+  "h": 3,
+  "solid": false
  }
 ]
