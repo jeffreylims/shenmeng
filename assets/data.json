@@ -4,8 +4,8 @@
    "id": "watch",
    "area": "room_office",
    "pos": [
-    13,
-    6
+    8,
+    5
    ],
    "name": "桌上的怀表",
    "kind": "watch",
@@ -965,7 +965,7 @@
    "id": "drawer_office",
    "area": "room_office",
    "pos": [
-    9,
+    10,
     6
    ],
    "name": "值班室抽屉",

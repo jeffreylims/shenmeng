@@ -43,8 +43,14 @@ public partial class Game1
         }
         if (Dream.Stable <= 0) return;
 
+        int before = Dream.Stable;
         Dream.Stable = Math.Max(0, Dream.Stable - Dream.Cost(a));
         Dream.Used[(int)a]++;
+        // 灯快灭了：过线那一下说一声，别让人莫名其妙被苏醒
+        if (before > 25 && Dream.Stable <= 25 && Dream.Stable > 0)
+            ShowToast("灯快灭了。再用梦能力就要醒。", 3.2f);
+        else if (before > 12 && Dream.Stable <= 12 && Dream.Stable > 0)
+            ShowToast("只剩最后一口气。", 2.6f);
 
         _fxKind = a;
         _fxT = 1.5f;

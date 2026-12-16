@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -148,6 +149,56 @@ public partial class Game1
         LoadGame();
         Chk("存档 · 读回 stable", Dream.Stable == 63);
         Chk("存档 · 读回能力次数", Dream.Used[2] == 3 && Dream.Recovered == 2);
+
+        // v34：室内重排后，五个房间从门口走得到每一件东西旁边
+        foreach (var rn in new[] { "room_tavern", "room_office", "room_store", "room_kayla", "room_engine" })
+        {
+            var rm = MapData.Load(Path.Combine(RootDir(), "assets/maps/" + rn + ".txt"), rn);
+            var solid = new bool[rm.H, rm.W];
+            for (int y = 0; y < rm.H; y++)
+                for (int x = 0; x < rm.W; x++)
+                    solid[y, x] = Terrain.IsSolid(rm, x, y)
+                        || Props.All.Any(pp => pp.room == rn && pp.solid
+                            && x >= pp.x && x < pp.x + pp.w && y >= pp.y && y < pp.y + pp.h);
+            var seen = new bool[rm.H, rm.W];
+            var q = new Queue<(int x, int y)>();
+            q.Enqueue((10, 8)); seen[8, 10] = true;
+            while (q.Count > 0)
+            {
+                var (qx, qy) = q.Dequeue();
+                foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                {
+                    int nx = qx + dx, ny = qy + dy;
+                    if (nx < 0 || ny < 0 || nx >= rm.W || ny >= rm.H) continue;
+                    if (seen[ny, nx] || solid[ny, nx]) continue;
+                    seen[ny, nx] = true; q.Enqueue((nx, ny));
+                }
+            }
+            var objs = Data.Objects.Where(o => o.area == rn).ToList();
+            var stuck = objs.Where(o =>
+            {
+                int bx = o.pos[0], by = o.pos[1];
+                if (bx < 0 || by < 0 || bx >= rm.W || by >= rm.H) return true;
+                if (seen[by, bx]) return false;
+                foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                {
+                    int nx = bx + dx, ny = by + dy;
+                    if (nx < 0 || ny < 0 || nx >= rm.W || ny >= rm.H) continue;
+                    if (seen[ny, nx]) return false;
+                }
+                return true;
+            }).Select(o => o.id).ToList();
+            Chk($"地图 · {rn} 门口走得到每件东西旁边（{objs.Count} 件）{string.Join(",", stuck)}", stuck.Count == 0);
+        }
+
+        // v34：坏掉的时间轴存档（只有四段 / 有重复）不照单全收
+        _tlOrder = (int[])TlDefault.Clone();
+        var badTl = new SaveData { scene = "room_office", x = 12 * T + 16, y = 8 * T + 16, tl = new[] { 2, 5, 0, 4 } };
+        File.WriteAllText(SavePath, JsonSerializer.Serialize(badTl));
+        LoadGame();
+        Chk("存档 · 时间轴存坏了就整条重置", _tlOrder.Distinct().Count() == 7 && _tlOrder.Length == 7);
+        File.WriteAllText(SavePath, JsonSerializer.Serialize(new SaveData { tl = new[] { 2, 5, 0, 4 } }));
+        Chk("存档 · 没写场景的坏档直接拒收", !LoadGame() && _scene == "room_office");
 
         // v34：手上的东西 / 递过谁 / 柜子拿过什么 / 问过的话 / 松口 / 钟点，都要能读回来
         _items.Add("IT_HOOK"); _given.Add("tom"); _taken.Add("wreck_boat|0");

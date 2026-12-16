@@ -84,6 +84,7 @@ public partial class Game1 : Game
     readonly Dictionary<string, string> _clueOwner = new();
     string _caseMsg;
     bool _caseMsgBad;
+    static readonly int[] TlDefault = { 2, 5, 0, 4, 6, 1, 3 };
     int[] _tlOrder = { 2, 5, 0, 4, 6, 1, 3 };
     int _tlSel;
     readonly HashSet<string> _confronted = new();
@@ -1292,6 +1293,8 @@ public partial class Game1 : Game
             if (!File.Exists(SavePath)) return false;
             var d = JsonSerializer.Deserialize<SaveData>(File.ReadAllText(SavePath));
             if (d == null) return false;
+            // 坏档：没写场景就别硬进场景，否则整局状态会被带崩
+            if (string.IsNullOrEmpty(d.scene)) return false;
             EnterScene(d.scene, 0, 0);
             _heroPos = new Vector2(d.x, d.y);
             _cam = CamTarget();
@@ -1299,7 +1302,12 @@ public partial class Game1 : Game
             _clueOwner.Clear();
             foreach (var kv in d.owners) _clueOwner[kv.Key] = kv.Value;
             for (int i = 0; i < _susState.Length && i < d.sus.Length; i++) _susState[i] = d.sus[i];
-            for (int i = 0; i < _tlOrder.Length && i < d.tl.Length; i++) _tlOrder[i] = d.tl[i];
+            // 老档可能只存了四段、或者存了重复的段：不是 0..6 的一个排列就整条重置，别让两段撞在一起
+            bool tlOk = d.tl != null && d.tl.Length == _tlOrder.Length
+                && d.tl.Distinct().Count() == _tlOrder.Length
+                && d.tl.All(v => v >= 0 && v < _tlOrder.Length);
+            if (tlOk) for (int i = 0; i < _tlOrder.Length; i++) _tlOrder[i] = d.tl[i];
+            else _tlOrder = (int[])TlDefault.Clone();
             _confronted.Clear();
             if (d.confronted != null) foreach (var c in d.confronted) _confronted.Add(c);
             _evidence.Clear();

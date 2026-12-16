@@ -15,7 +15,7 @@ public static class Dream
     {
         Ability.Back => 15,
         Ability.Echo => 9,
-        Ability.Scan => 5,
+        Ability.Scan => 7,   // v34：扫描能开两条关键链，太便宜会让人只用它
         Ability.Ghost => 12,
         _ => 0
     };
