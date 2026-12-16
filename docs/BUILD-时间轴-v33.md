@@ -39,7 +39,7 @@
 ## 三验
 
 - build 0 error
-- selftest FAILS:0（219 PASS）
+- selftest FAILS:0（217 PASS）
 - lint 143 files, FAILS:0
 
 ## 说明
