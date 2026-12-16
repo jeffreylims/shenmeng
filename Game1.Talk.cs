@@ -17,9 +17,20 @@ public partial class Game1
     int _pauseHover = -1;
     int _wheelPrev;
 
-    static readonly int TalkW = 592, TalkH = 214;
+    static readonly int TalkW = 592;
+
+    /// <summary>面板高度按内容算：说的话几行 + 话题几行（八条，手上正好有他要的东西时再加一行“递给他”）。</summary>
+    int TalkH
+    {
+        get
+        {
+            int say = _talkNpc == null ? 0 : PixelFont.Wrap(_talkNpc.say, TalkTextW).Count;
+            int rows = _talkNpc == null ? 0 : Math.Min(9, (_talkNpc.topics?.Count ?? 0) + (CanGive(_talkNpc) ? 1 : 0));
+            return 26 + say * 15 + 10 + Math.Max(1, rows) * 17 + 24;
+        }
+    }
     static int TalkX => 24;
-    static int TalkY => 306 - TalkH;
+    int TalkY => 306 - TalkH;
     static int TalkTextW => TalkW - 156 - 14;
 
     Rectangle TalkRect => new(TalkX, TalkY, TalkW, TalkH);
@@ -38,7 +49,7 @@ public partial class Game1
         if (total == 0) return rows;
         int say = PixelFont.Wrap(_talkNpc.say, TalkTextW).Count;
         int cy = TalkY + 26 + say * 15 + 12;
-        const int slots = 8;          // v30：一人八条，一屏就能全看见，不用滚
+        const int slots = 9;          // 八条话题 + 可能多一行“递给他”，一屏看完
         int from = Math.Clamp(_talkSel - 3, 0, Math.Max(0, total - slots));
         for (int s = 0; s < slots && from + s < total; s++)
         {

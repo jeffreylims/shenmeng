@@ -1531,7 +1531,8 @@ public partial class Game1 : Game
         if (ts2.Count == 0) return;
         foreach (var (i, row) in TalkRows())
         {
-            bool on = TopicReady(ts2[i]);
+            bool give = i >= ts2.Count;
+            bool on = give || TopicReady(ts2[i]);
             bool sel = i == _talkSel;
             if (sel)
             {
@@ -1543,12 +1544,13 @@ public partial class Game1 : Game
                 _sb.Draw(_px, row, new Color(38, 34, 24, 150));
             }
             var col = on ? new Color(238, 230, 212) : new Color(118, 112, 102);
-            PixelFont.Draw(_sb, ts2[i].label, row.X + 8, row.Y + 3, col);
+            PixelFont.Draw(_sb, give ? $"把{ItemName(n.want)}递给他" : ts2[i].label, row.X + 8, row.Y + 3, col);
             string hint = null;
             var tone2 = new Color(152, 92, 78);
-            if (ts2[i].k == "private" && !HasNeed(ts2[i])) hint = "手上没东西";
-            else if (!string.IsNullOrEmpty(ts2[i].after) && !_pressed.Contains(ts2[i].after)) hint = "还没松口";
-            else if (ts2[i].k == "case" && !HasNeed(ts2[i])) { hint = "问不出实话"; tone2 = new Color(126, 106, 90); }
+            if (give) hint = "递出去";
+            else if (ts2[i].k == "private" && !HasNeed(ts2[i])) hint = "手上没东西";
+            else if (!give && !string.IsNullOrEmpty(ts2[i].after) && !_pressed.Contains(ts2[i].after)) hint = "还没松口";
+            else if (!give && ts2[i].k == "case" && !HasNeed(ts2[i])) { hint = "问不出实话"; tone2 = new Color(126, 106, 90); }
             if (hint != null)
                 PixelFont.Draw(_sb, hint, x + w - 12 - PixelFont.Measure(hint), row.Y + 3, tone2);
         }

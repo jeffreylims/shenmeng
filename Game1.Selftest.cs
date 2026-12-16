@@ -824,7 +824,7 @@ public partial class Game1
         OpenTalk("holman");
         _items.Clear(); _evidence.Clear(); _pressed.Clear();
         _items.Add(hol.want);
-        Chk("递 · 手上有他要的东西，面板就多一行（八条 + 递给他）", CanGive(_talkNpc) && TalkRows().Count == 8);
+        Chk("递 · 手上有他要的东西，面板就多一行（八条 + 递给他）", CanGive(_talkNpc) && TalkRows().Count == 9);
         TalkGive();
         Chk("递 · 递完包里没有那件了", !_items.Contains(hol.want) && _given.Contains("holman"));
         Chk("递 · 他收下说的是单独一句", _talkText == hol.accept && !string.IsNullOrEmpty(hol.accept));
