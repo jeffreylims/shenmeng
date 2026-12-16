@@ -35,7 +35,9 @@ public static class Terrain
             switch (c)
             {
                 case '.':
-                case '_': return m.Name == "room_engine" ? "floor_stone" : "floor_wood" + h;
+                case '_':
+                    if (m.Name == "room_engine") return "floor_stone";
+                    return m.At(x, y - 1) == '#' ? "floor_wood_top" + h : "floor_wood" + h;
                 case 'F': return m.Name == "room_engine" ? "floor_stone" : "floor_wood_dark";
                 case 'K': return "door";   // 后厨那扇门：画出来，但推不开
                 case '#':

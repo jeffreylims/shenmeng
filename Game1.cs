@@ -870,6 +870,7 @@ public partial class Game1 : Game
 
         _sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp, null, null, null, Matrix.Identity);
         DrawWorld();
+        DrawRoomAir();
         DrawLights();
         DrawFirstSight();
         DrawAbilityFx();
@@ -1555,6 +1556,26 @@ public partial class Game1 : Game
                 PixelFont.Draw(_sb, hint, x + w - 12 - PixelFont.Measure(hint), row.Y + 3, tone2);
         }
         PixelFont.Draw(_sb, "上下 或 W S 选   点一下 问   Esc 走开", tx, y + h - 20, new Color(146, 136, 118));
+    }
+
+    /// <summary>室内：墙根的压暗、四边的暗角。让屋子看起来是围起来的，不是一张平铺的木板。</summary>
+    void DrawRoomAir()
+    {
+        if (!_map.IsRoom) return;
+        for (int i = 0; i < 56; i++)
+        {
+            int a = (int)(92 * MathF.Pow(1f - i / 56f, 1.6f));
+            if (a <= 0) continue;
+            _sb.Draw(_px, new Rectangle(0, i, VW, 1), new Color(6, 6, 8, a));
+        }
+        for (int i = 0; i < 26; i++)
+        {
+            int a = (int)(70 * MathF.Pow(1f - i / 26f, 1.5f));
+            if (a <= 0) continue;
+            _sb.Draw(_px, new Rectangle(0, i, 1, VH), new Color(5, 5, 7, a));
+            _sb.Draw(_px, new Rectangle(VW - 1 - i, 0, 1, VH), new Color(5, 5, 7, a));
+            _sb.Draw(_px, new Rectangle(0, VH - 1 - i, VW, 1), new Color(5, 5, 7, a));
+        }
     }
 
     void DrawHud()
