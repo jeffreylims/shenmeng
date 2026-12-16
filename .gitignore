@@ -22,3 +22,4 @@ Thumbs.db
 assets/**/obj/
 !assets/px2/obj/
 !assets/px2/obj/**
+pubw*/
