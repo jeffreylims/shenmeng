@@ -13,6 +13,7 @@ public static class Sfx
 
     static readonly Dictionary<string, SoundEffect> All = new();
     static SoundEffectInstance _amb;
+    static string _ambName = "ambient_waves";
 
     public static int Loaded => All.Count;
     public static int Found { get; private set; }
@@ -47,7 +48,7 @@ public static class Sfx
         AmbientOn = !AmbientOn;
         try
         {
-            if (_amb == null && All.TryGetValue("ambient_waves", out var se))
+            if (_amb == null && All.TryGetValue(_ambName, out var se))
             {
                 _amb = se.CreateInstance();
                 _amb.IsLooped = true;
@@ -57,6 +58,32 @@ public static class Sfx
             if (AmbientOn) _amb.Play(); else _amb.Pause();
         }
         catch { }
+    }
+
+    /// <summary>换环境声：酒馆炉火、塔里风、户外海浪。没开环境声时只记着名字。</summary>
+    public static void SetAmbient(string name)
+    {
+        if (string.IsNullOrEmpty(name) || name == _ambName) return;
+        _ambName = name;
+        try
+        {
+            _amb?.Stop();
+            _amb?.Dispose();
+            _amb = null;
+            if (!AmbientOn || !All.TryGetValue(name, out var se)) return;
+            _amb = se.CreateInstance();
+            _amb.IsLooped = true;
+            _amb.Volume = 0.32f * Master;
+            _amb.Play();
+        }
+        catch { }
+    }
+
+    /// <summary>脚步：三种随机换，室内木头、户外石沙听起来不一样。</summary>
+    public static void Step(float volume, bool outdoor)
+    {
+        int k = Random.Shared.Next(3);
+        Play("step" + (k + 1), volume * (outdoor ? 0.8f : 1f));
     }
 
     public static void Play(string name, float volume = 1f)

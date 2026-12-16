@@ -412,6 +412,12 @@ public partial class Game1 : Game
         _bubbleText = null;
         _showCase = false;
         _narrT = 6.0;
+        Sfx.SetAmbient(name switch
+        {
+            "room_tavern" => "fire_loop",
+            "room_office" or "room_engine" or "room_lamp" => "wind_loop",
+            _ => "ambient_waves"
+        });
         BuildNpcs();
         BuildLights();
         _cam = CamTarget();
@@ -457,6 +463,7 @@ public partial class Game1 : Game
             || gp.IsButtonDown(Buttons.A) || gp.IsButtonDown(Buttons.B) || gp.IsButtonDown(Buttons.Start);
         _idleT = anyInput ? 0f : _idleT + (float)dt;
         _nightT += (float)dt;
+        WatchTide();
         if (_itemT > 0f) _itemT -= (float)dt;
         _focusHint = !NoFocus && _idleT > 1.5f && _in.Move != Vector2.Zero;
 
@@ -696,6 +703,7 @@ public partial class Game1 : Game
         if (doorCh == 'D')
         {
             _walkDir = Vector2.Zero;
+            Sfx.Play("door", 0.55f);
             if (_map.IsRoom && RoomExit.TryGetValue(_scene, out var ex))
             {
                 EnterScene(ex.scene, ex.sx, ex.sy);
@@ -778,6 +786,41 @@ public partial class Game1 : Game
                 _sb.Draw(tex, new Rectangle((int)(p.X - _cam.X - r), (int)(p.Y - _cam.Y - r), d, d),
                     (warm ? new Color(252, 210, 170) : new Color(150, 182, 218)) * (0.38f + 0.28f * lf) * fk);
             }
+            // 光里的浮尘：只在暖光池附近亮，慢慢往上飘
+            for (int i = 0; i < 44; i++)
+            {
+                int hx = (i * 7919) % 1000, hy = (i * 104729) % 1000;
+                float bx = hx / 1000f * VW, by = hy / 1000f * VH;
+                float t = (float)_tt * (0.10f + (i % 5) * 0.013f);
+                float px = bx + MathF.Sin(t * 2.1f + i) * 14f;
+                float py = (by - t * 26f) % VH;
+                if (py < 0) py += VH;
+                float near = 0f;
+                foreach (var (lp, lr2, warm) in _lights)
+                {
+                    if (!warm) continue;
+                    float dx = lp.X - _cam.X - px, dy = lp.Y - _cam.Y - py;
+                    float d = MathF.Sqrt(dx * dx + dy * dy);
+                    if (d < lr2 * 0.75f) near = MathF.Max(near, 1f - d / (lr2 * 0.75f));
+                }
+                if (near <= 0.05f) continue;
+                int a = (int)(near * (70 + 60 * (MathF.Sin((float)_tt * 1.7f + i * 1.9f) * 0.5f + 0.5f)));
+                _sb.Draw(_px, new Rectangle((int)px, (int)py, 1, 1), new Color(255, 226, 190, a));
+            }
+            // 炉火的火星
+            foreach (var pr in Props.All)
+            {
+                if (pr.room != _scene || pr.kind != "fireplace") continue;
+                float fxp = (pr.x + pr.w * 0.5f) * T - _cam.X, fyp = (pr.y + pr.h * 0.62f) * T - _cam.Y;
+                for (int i = 0; i < 7; i++)
+                {
+                    float life = ((float)_tt * (0.5f + i * 0.07f) + i * 0.37f) % 1f;
+                    int ex = (int)(fxp + MathF.Sin((float)_tt * 1.3f + i * 2.2f) * (5 + life * 12));
+                    int ey = (int)(fyp - life * 46f);
+                    int ea = (int)(190 * (1f - life));
+                    _sb.Draw(_px, new Rectangle(ex, ey, 1, 1), new Color(255, 168, 92, ea));
+                }
+            }
             // 环境不再整屏加暖黄，改成压一层冷灰，暖只留在灯池里
             _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(24, 30, 40, 150));
             if (_map.IsRoom)
@@ -856,7 +899,7 @@ public partial class Game1 : Game
         if (moved <= 0.0001f) return false;
         _walkDist += moved;                 // 走路帧按走过的距离推进，脚不打滑
         _stepAcc += moved;
-        if (_stepAcc > 26f) { _stepAcc = 0f; Sfx.Play("step", 0.45f); }
+        if (_stepAcc > 26f) { _stepAcc = 0f; Sfx.Step(0.45f, !_map.IsRoom); }
         return true;
     }
 
@@ -1839,6 +1882,20 @@ public partial class Game1 : Game
                 if (_map.IsRoom && name != null && name.StartsWith("wall"))
                     tc = new Color((int)(_tint.R * 0.70f), (int)(_tint.G * 0.74f), (int)(_tint.B * 0.86f));
                 _sb.Draw(tex, new Rectangle(x * T - cx, y * T - cy, T, T), tc);
+                // 水面：两道随时间滑动的碎光，夜里才显得出潮气
+                if (_map.At(x, y) == '~')
+                {
+                    int hx = Math.Abs(x * 13 + y * 29);
+                    for (int k = 0; k < 2; k++)
+                    {
+                        float ph = (float)_tt * (0.55f + 0.13f * k) + hx * 0.37f + k * 2.1f;
+                        int wy = (int)((MathF.Sin(ph) * 0.5f + 0.5f) * (T - 6)) + 3;
+                        int wx = (int)((MathF.Sin(ph * 0.7f + 1.3f) * 0.5f + 0.5f) * (T - 12)) + 2;
+                        int len = 5 + (int)((MathF.Sin(ph * 1.9f) * 0.5f + 0.5f) * 7);
+                        int a = (int)(46 + 40 * (MathF.Sin(ph * 2.3f) * 0.5f + 0.5f));
+                        _sb.Draw(_px, new Rectangle(x * T - cx + wx, y * T - cy + wy, len, 1), new Color(196, 214, 236, a));
+                    }
+                }
                 if (_map.IsRoom && c_is_wall(name) && x > 0 && x < _map.W - 1 && x % 6 == 3)
                 {
                     int px = x * T - cx, py = y * T - cy;

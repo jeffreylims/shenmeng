@@ -75,7 +75,7 @@ public partial class Game1
                 if (def?.sched != null) { _npcMove[id] = false; continue; }
                 _npcWait[id] = 2.6f + (id.Length % 3) * 1.4f;   // 到了停 2.6~5.4 秒
                 _npcMove[id] = false;
-                Sfx.Play("step", 0.25f);
+                Sfx.Step(0.25f, true);
                 continue;
             }
 

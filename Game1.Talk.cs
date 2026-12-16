@@ -83,7 +83,7 @@ public partial class Game1
         _items.Remove(n.want);
         _given.Add(n.id);
         _talkText = string.IsNullOrEmpty(n.accept) ? "他收下了，没多说什么。" : n.accept;
-        Sfx.Play("evidence", 0.5f);
+        Sfx.Play("give", 0.6f);
         return true;
     }
 

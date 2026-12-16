@@ -67,7 +67,7 @@ public partial class Game1
             _verdict = 2;
             _caseMsg = $"说不通。第{wrong + 1}问对不上：{QzWhy[wrong]}";
             _caseMsgBad = true;
-            Sfx.Play("wrong", 0.9f);
+            Sfx.Play("quiz_bad", 0.8f);
             _showEnding = true;
             return;
         }
@@ -82,7 +82,7 @@ public partial class Game1
         }
         _verdict = 1;
         _caseMsg = null;
-        Sfx.Play("evidence", 1f);
+        Sfx.Play("quiz_ok", 0.8f);
         _showEnding = true;
     }
 

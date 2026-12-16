@@ -20,6 +20,15 @@ public partial class Game1
 
     /// <summary>现在是不是退潮。20 分钟一轮：前 10 分钟退，后 10 分钟涨。</summary>
     public bool TideLow => (((NightMinute - NightStart) / 10) % 2) == 1;   // 记录为准：22:40 涨 / 22:50 退 / 23:00 涨
+    bool _tideWasLow;
+    /// <summary>潮位翻一次就响一声，人在礁石滩才听得见。</summary>
+    void WatchTide()
+    {
+        bool low = TideLow;
+        if (low == _tideWasLow) return;
+        _tideWasLow = low;
+        if (_scene == "island") Sfx.Play("tide", 0.5f);
+    }
 
     bool OpensTo(ObjDef o) => o != null && o.open != null && o.open.Count > 0;
 
@@ -32,7 +41,7 @@ public partial class Game1
         _bubbleText = null;
         _bubbleName = null;
         _cam = new Vector2(_cam.X, _cam.Y + 76f);
-        Sfx.Play("look", 0.4f);
+        Sfx.Play("page", 0.5f);
     }
 
     void CloseContainer()
