@@ -187,7 +187,7 @@ public partial class Game1
                 if (_scene == "room_office")
                     return (new Vector2(9 * T + T / 2f, 8 * T + T), "奥斯 · 遗体");
                 if (_scene == "room_engine")
-                    return (new Vector2(17 * T + T / 2f, 1 * T + T / 2f), "回值班室");
+                    return (new Vector2(10 * T + T / 2f, 8 * T + T), "回值班室");
                 if (_map.IsRoom)
                 {
                     var ex = RoomExit.TryGetValue(_scene, out var e0) ? e0 : (scene: "village", sx: 42, sy: 21);

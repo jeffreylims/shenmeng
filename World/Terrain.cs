@@ -43,7 +43,7 @@ public static class Terrain
                 case '#':
                     if (x == 0) return "wall_left";
                     if (x >= m.W - 1) return "wall_right";
-                    if (y >= m.H - 1) return "wall_front";
+                    if (y >= m.FrontY) return "wall_front";
                     return "wall_wood";
             }
         }

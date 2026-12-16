@@ -37,4 +37,27 @@ public class MapData
     }
 
     public bool IsRoom => Name.StartsWith("room_");
+
+    int _frontY = -1;
+    /// <summary>前墙从第几行开始：地板往下第一整行都是墙/门的那一行。</summary>
+    public int FrontY
+    {
+        get
+        {
+            if (_frontY >= 0) return _frontY;
+            _frontY = H;
+            for (int y = 3; y < H; y++)
+            {
+                bool allWall = true, floorAbove = false;
+                for (int x = 0; x < W; x++)
+                {
+                    char c = At(x, y), u = At(x, y - 1);
+                    if (c != '#' && c != 'D') { allWall = false; break; }
+                    if (u == '_' || u == '.' || u == 'F') floorAbove = true;
+                }
+                if (allWall && floorAbove) { _frontY = y; break; }
+            }
+            return _frontY;
+        }
+    }
 }

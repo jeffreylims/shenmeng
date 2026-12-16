@@ -131,6 +131,7 @@ public partial class Game1
         // 6) 稳定度副作用：降到 0 强制苏醒
         Dream.Stable = 8;
         _awake = false;
+        StandAt(Data.Objects.First(o => o.id == "bottle"));
         TryAbility(Ability.Back);
         Chk("稳定度归零 · 强制苏醒", Dream.Stable == 0 && _awake);
 
@@ -147,6 +148,21 @@ public partial class Game1
         LoadGame();
         Chk("存档 · 读回 stable", Dream.Stable == 63);
         Chk("存档 · 读回能力次数", Dream.Used[2] == 3 && Dream.Recovered == 2);
+
+        // v34：手上的东西 / 递过谁 / 柜子拿过什么 / 问过的话 / 松口 / 钟点，都要能读回来
+        _items.Add("IT_HOOK"); _given.Add("tom"); _taken.Add("wreck_boat|0");
+        _spoken.Add("cole|酒账上那两笔"); _pressed.Add("holman|灯芯"); _nightT = 300f;
+        SaveGame();
+        _items.Clear(); _given.Clear(); _taken.Clear(); _spoken.Clear(); _pressed.Clear(); _nightT = 0f;
+        LoadGame();
+        Chk("存档 · 手上的东西读得回来", _items.Contains("IT_HOOK"));
+        Chk("存档 · 递过的人读得回来", _given.Contains("tom"));
+        Chk("存档 · 柜子里拿过的读得回来", _taken.Contains("wreck_boat|0"));
+        Chk("存档 · 问过的话读得回来", _spoken.Contains("cole|酒账上那两笔") && TlOpen(0));
+        Chk("存档 · 松口数读得回来", PressCount >= 1);
+        Chk("存档 · 钟点读得回来", Math.Abs(_nightT - 300f) < 0.01f);
+        _items.Clear(); _given.Clear(); _taken.Clear(); _spoken.Clear(); _pressed.Clear(); _nightT = 0f;
+        Dream.Reset();
 
         // 旧档兼容
         var legacy = js.Replace("\"stable\": 63", "\"stable\": null");
@@ -218,7 +234,7 @@ public partial class Game1
         // 13) 前景遮挡：底边比人靠下就会盖住人
         var fgOffice = Foreground.Items("room_office");
         Chk("前景 · 值班室有门框/桌角", fgOffice.Count >= 4);
-        float playerFeet = 12 * T + 14;
+        float playerFeet = 8 * T + 14;
         Chk("前景 · 门框底边压在人脚下", fgOffice.Exists(q => q.BaseY(T) > playerFeet && q.Style == FgStyle.Post));
         var fgVillage = Foreground.Items("village");
         Chk("前景 · 村口有栏杆与树枝", fgVillage.Exists(q => q.Style == FgStyle.Rail) && fgVillage.Exists(q => q.Style == FgStyle.Branch));
@@ -546,8 +562,8 @@ public partial class Game1
         // NPC：谁都不许在两个场景里同时出现
         var scenes = new (string sc, int x, int y)[]
         {
-            ("village", 40, 25), ("room_tavern", 10, 12), ("room_store", 10, 12),
-            ("room_kayla", 10, 12), ("room_office", 10, 12), ("room_engine", 10, 12), ("island", 19, 23)
+            ("village", 40, 25), ("room_tavern", 10, 8), ("room_store", 10, 8),
+            ("room_kayla", 10, 8), ("room_office", 10, 8), ("room_engine", 10, 8), ("island", 19, 23)
         };
         var where = new Dictionary<string, string>();
         bool dupScene = false, dupGlobal = false;
@@ -669,7 +685,7 @@ public partial class Game1
         // 私事默认锁；把东西拿到手上才开；递错东西不解锁
         var mira = npcsAll.First(n => n.id == "mira");
         var miraPrivate = mira.topics.First(t => t.k == "private");
-        EnterScene("room_tavern", 10, 12);
+        EnterScene("room_tavern", 10, 8);
         _items.Clear(); _pressed.Clear();
         Chk("私事 · 手上没东西时问不出口（默认锁）", !TopicReady(miraPrivate));
         _items.Add("IT_CHART");
@@ -750,7 +766,7 @@ public partial class Game1
         }
         Chk($"夜钟 · 头一站取 22:40、走到 23:10 以后取第三站（{NightClock}）", SchedIndex == 2);
         // 室内只有日程的人也要能走：米拉不在两站表里，早先会在这里崩
-        EnterScene("room_tavern", 10, 12);
+        EnterScene("room_tavern", 10, 8);
         _npcWait.Clear(); _npcMove.Clear(); _npcGo.Clear();
         bool tavernWalk = false;
         try { for (int i = 0; i < 60; i++) UpdateNpcPatrol(1f / 30f); tavernWalk = true; }
@@ -824,7 +840,8 @@ public partial class Game1
         Chk("潮汐 · 退潮能看，涨潮就看不见了", canSeeLow && !canSeeHigh);
 
         // 灯室：铁梯按上去，三样都在
-        EnterScene("room_engine", 16, 10);
+        EnterScene("room_engine", 16, 5);
+        StandAt(Data.Objects.First(o => o.id == "ladder"));
         var lad = NearestObj(30f);
         Chk("灯室 · 机房里那截铁梯能按（climb）", lad != null && lad.climb == "room_lamp");
         EnterScene("room_lamp", 9, 12);

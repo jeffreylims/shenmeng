@@ -5,7 +5,7 @@
    "area": "room_office",
    "pos": [
     13,
-    8
+    6
    ],
    "name": "桌上的怀表",
    "kind": "watch",
@@ -23,7 +23,7 @@
    "area": "room_office",
    "pos": [
     7,
-    7
+    6
    ],
    "name": "翻倒的椅子",
    "kind": "chair",
@@ -40,7 +40,7 @@
    "area": "room_office",
    "pos": [
     12,
-    8
+    6
    ],
    "name": "空药瓶",
    "kind": "bottle",
@@ -61,7 +61,7 @@
    "area": "room_office",
    "pos": [
     9,
-    8
+    7
    ],
    "name": "奥斯的遗体",
    "kind": "body",
@@ -77,8 +77,8 @@
    "id": "log",
    "area": "room_office",
    "pos": [
-    16,
-    9
+    17,
+    7
    ],
    "name": "值班簿",
    "kind": "log",
@@ -116,7 +116,7 @@
    "area": "room_office",
    "pos": [
     10,
-    8
+    7
    ],
    "name": "灯芯钳",
    "kind": "tool",
@@ -136,7 +136,7 @@
    "area": "room_office",
    "pos": [
     6,
-    9
+    7
    ],
    "name": "地板上的白末",
    "kind": "dust",
@@ -153,7 +153,7 @@
    "area": "room_engine",
    "pos": [
     13,
-    9
+    7
    ],
    "name": "被剪短的灯芯",
    "kind": "lamp",
@@ -173,7 +173,7 @@
    "area": "room_engine",
    "pos": [
     2,
-    10
+    6
    ],
    "name": "油桶",
    "kind": "oil",
@@ -191,7 +191,7 @@
    "area": "room_engine",
    "pos": [
     16,
-    10
+    4
    ],
    "name": "铁梯第七级",
    "kind": "ladder",
@@ -209,7 +209,7 @@
    "area": "room_engine",
    "pos": [
     7,
-    10
+    7
    ],
    "name": "楼梯下的空地",
    "kind": "ghost",
@@ -312,7 +312,7 @@
    "area": "room_tavern",
    "pos": [
     17,
-    10
+    7
    ],
    "name": "倒扣的杯子",
    "kind": "cup",
@@ -329,7 +329,7 @@
    "area": "room_store",
    "pos": [
     7,
-    10
+    7
    ],
    "name": "夹层账本",
    "kind": "ledger",
@@ -346,7 +346,7 @@
    "area": "room_store",
    "pos": [
     11,
-    11
+    8
    ],
    "name": "黑钱袋",
    "kind": "bag",
@@ -492,14 +492,14 @@
    "area": "room_office",
    "pos": [
     17,
-    11
+    8
    ],
    "name": "往下的铁梯口",
    "kind": "stairs",
    "link": [
     "room_engine",
     9,
-    11
+    8
    ],
    "view": "墙角的铁梯口，往下是机房。梯子上有油。",
    "back": "有人上去又下来，来回了不止一次。",
@@ -623,7 +623,7 @@
    "area": "room_office",
    "pos": [
     12,
-    9
+    5
    ],
    "name": "海图",
    "kind": "paper",
@@ -659,7 +659,7 @@
    "area": "room_office",
    "pos": [
     7,
-    9
+    7
    ],
    "name": "椅子上的旧布",
    "kind": "coat",
@@ -713,7 +713,7 @@
    "area": "room_engine",
    "pos": [
     12,
-    10
+    7
    ],
    "name": "盘绕缆绳",
    "kind": "rope",
@@ -730,8 +730,8 @@
    "id": "sack",
    "area": "room_store",
    "pos": [
-    16,
-    11
+    18,
+    8
    ],
    "name": "麻袋货箱",
    "kind": "bag",
@@ -748,8 +748,8 @@
    "id": "dryfish",
    "area": "room_store",
    "pos": [
-    18,
-    11
+    19,
+    8
    ],
    "name": "干鱼串",
    "kind": "bag",
@@ -767,7 +767,7 @@
    "area": "room_store",
    "pos": [
     2,
-    10
+    8
    ],
    "name": "秤盘",
    "kind": "cup",
@@ -803,7 +803,7 @@
    "area": "room_kayla",
    "pos": [
     8,
-    10
+    8
    ],
    "name": "木箱",
    "kind": "bag",
@@ -992,8 +992,8 @@
    "id": "toolbox",
    "area": "room_engine",
    "pos": [
-    2,
-    9
+    4,
+    7
    ],
    "name": "机房工具箱",
    "kind": "tool",
@@ -1077,7 +1077,7 @@
    "area": "room_kayla",
    "pos": [
     3,
-    10
+    8
    ],
    "name": "凯拉的木箱",
    "kind": "bag",
@@ -1978,23 +1978,23 @@
      "at": "22:40",
      "pos": [
       9,
-      8
+      6
      ],
      "place": "柜台边"
     },
     {
      "at": "22:55",
      "pos": [
-      14,
-      10
+      20,
+      2
      ],
      "place": "后厨门口"
     },
     {
      "at": "23:10",
      "pos": [
-      6,
-      10
+      16,
+      3
      ],
      "place": "炉边"
     }

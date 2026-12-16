@@ -361,10 +361,10 @@ public partial class Game1 : Game
     {
         _portals.Clear();
         // 村口三栋房的门 → 各室内
-        _portals["village:36:20"] = ("room_tavern", 10, 11);
-        _portals["village:48:20"] = ("room_store", 10, 11);
-        _portals["village:60:20"] = ("room_kayla", 10, 11);
-        _portals["village:15:50"] = ("room_office", 10, 11);
+        _portals["village:36:20"] = ("room_tavern", 10, 8);
+        _portals["village:48:20"] = ("room_store", 10, 8);
+        _portals["village:60:20"] = ("room_kayla", 10, 8);
+        _portals["village:15:50"] = ("room_office", 10, 8);
     }
 
     static readonly Dictionary<string, (string scene, int sx, int sy)> RoomExit = new()
@@ -373,8 +373,8 @@ public partial class Game1 : Game
         ["room_store"] = ("village", 48, 22),
         ["room_kayla"] = ("village", 60, 22),
         ["room_office"] = ("village", 15, 51),
-        ["room_engine"] = ("room_office", 10, 11),
-        ["room_lamp"] = ("room_engine", 16, 10)
+        ["room_engine"] = ("room_office", 10, 8),
+        ["room_lamp"] = ("room_engine", 16, 7)
     };
 
     void BuildNpcs()
@@ -427,12 +427,14 @@ public partial class Game1 : Game
     Vector2 CamTarget()
     {
         // 相机是视口左上角：以人为中心，再往上留一点，看到头顶的房子
-        var want = new Vector2(_heroPos.X - VW * 0.5f, _heroPos.Y - VH * 0.5f - (_map.IsRoom ? 86f : 26f));
+        var want = new Vector2(_heroPos.X - VW * 0.5f, _heroPos.Y - VH * 0.5f - (_map.IsRoom ? 130f : 26f));
         var w = _map.W * T;
         var h = _map.H * T;
+        // 室内背墙往上多砌了两格，相机要能卷上去看
+        float up = _map.IsRoom ? RoomWallUp * T : 0f;
         return new Vector2(
             Math.Clamp(want.X, 0f, MathF.Max(0f, w - VW)),
-            Math.Clamp(want.Y, 0f, MathF.Max(0f, h - VH)));
+            Math.Clamp(want.Y, -up, MathF.Max(-up, h - VH)));
     }
 
     protected override void Update(GameTime gt)
@@ -741,8 +743,9 @@ public partial class Game1 : Game
         // 室内补两盏吊灯式环境光，别让屋子平铺一块色
         if (_map.IsRoom && _lights.Count < 3)
         {
-            _lights.Add((new Vector2(_map.W * T * 0.28f, _map.H * T * 0.35f), 150f, true));
-            _lights.Add((new Vector2(_map.W * T * 0.72f, _map.H * T * 0.35f), 150f, true));
+            // 两盏吊灯：打在加高背墙的下半截和地板前部，墙不再是死黑一块
+            _lights.Add((new Vector2(_map.W * T * 0.28f, -24f), 200f, true));
+            _lights.Add((new Vector2(_map.W * T * 0.72f, -24f), 200f, true));
         }
         // 室外路灯
         if (_scene == "village")
@@ -858,6 +861,7 @@ public partial class Game1 : Game
     }
 
     const float WalkSpeed = 120f;
+    const int RoomWallUp = 4;             // 室内背墙往上加高的格数（不动地图坐标）
     const float FrameStep = 6f;            // 每走 6px 换一帧
     public static bool NoFocus;
 
@@ -1203,6 +1207,13 @@ public partial class Game1 : Game
         public Dictionary<string, int> marks { get; set; } = new();
         public List<string> visited { get; set; } = new();
         public int? choice { get; set; }
+        // v34：手上的东西、递过谁、柜子里拿过什么、问过哪些话、松过哪些口、钟走到哪
+        public List<string> items { get; set; }
+        public List<string> given { get; set; }
+        public List<string> taken { get; set; }
+        public List<string> spoken { get; set; }
+        public List<string> pressed { get; set; }
+        public float? clock { get; set; }
     }
 
     public void SaveGame()
@@ -1219,7 +1230,10 @@ public partial class Game1 : Game
                 evidence = new List<string>(_evidence),
                 stable = Dream.Stable, uses = (int[])Dream.Used.Clone(), recovered = Dream.Recovered,
                 layer = _layer, marks = new Dictionary<string, int>(_clueMark), visited = new List<string>(_visitedScene),
-                choice = _choice >= 0 ? _choice : null
+                choice = _choice >= 0 ? _choice : null,
+                items = new List<string>(_items), given = new List<string>(_given),
+                taken = new List<string>(_taken), spoken = new List<string>(_spoken),
+                pressed = new List<string>(_pressed), clock = _nightT
             };
             File.WriteAllText(SavePath, JsonSerializer.Serialize(d,
                 new JsonSerializerOptions { WriteIndented = true }));
@@ -1257,6 +1271,12 @@ public partial class Game1 : Game
             _visitedScene.Clear();
             if (d.visited != null) foreach (var v in d.visited) _visitedScene.Add(v);
             _choice = d.choice ?? -1;
+            _items.Clear(); if (d.items != null) foreach (var v in d.items) _items.Add(v);
+            _given.Clear(); if (d.given != null) foreach (var v in d.given) _given.Add(v);
+            _taken.Clear(); if (d.taken != null) foreach (var v in d.taken) _taken.Add(v);
+            _spoken.Clear(); if (d.spoken != null) foreach (var v in d.spoken) _spoken.Add(v);
+            _pressed.Clear(); if (d.pressed != null) foreach (var v in d.pressed) _pressed.Add(v);
+            if (d.clock.HasValue) _nightT = d.clock.Value;
             _press = _confronted.Count;
             Console.WriteLine("loaded <- " + SavePath);
             return true;
@@ -1762,16 +1782,51 @@ public partial class Game1 : Game
 
     static readonly (int x, int y)[] Chimneys = { (36, 17), (48, 17), (60, 17) };
 
+    static bool c_is_wall(string n) => n != null && n.StartsWith("wall") && n != "wall_top" && n != "wall_eave";
+
     void DrawWorld()
     {
         var cam = _cam;
         int cx = (int)cam.X, cy = (int)cam.Y;
         int x0 = Math.Max(0, cx / T - 1);
-        int y0 = Math.Max(0, cy / T - 1);
+        int y0 = _map.IsRoom ? cy / T - 1 : Math.Max(0, cy / T - 1);
         int x1 = Math.Min(_map.W, x0 + VW / T + 3);
-        int y1 = Math.Min(_map.H, y0 + VH / T + 3);
+        int y1 = Math.Min(_map.H, y0 + VW / T + 3);
+        y1 = Math.Min(_map.H, y0 + VH / T + 3);
 
-        for (int y = y0; y < y1; y++)
+        // 室内：地图上方的加高墙、天花板横梁、挂画线、壁柱
+        if (_map.IsRoom)
+            for (int y = Math.Max(-RoomWallUp, y0); y < 0; y++)
+                for (int x = x0; x < x1; x++)
+                {
+                    string wn = x == 0 ? "wall_left" : x >= _map.W - 1 ? "wall_right" : "wall_wood";
+                    var wt = Px.Get(Px.Tiles, wn);
+                    if (wt == null) continue;
+                    var wc = new Color((int)(_tint.R * 0.70f), (int)(_tint.G * 0.74f), (int)(_tint.B * 0.86f));
+                    int px = x * T - cx, py = y * T - cy;
+                    _sb.Draw(wt, new Rectangle(px, py, T, T), wc);
+                    if (y == -RoomWallUp)
+                    {
+                        // 天花板：压一条梁，梁下留一道受光
+                        _sb.Draw(_px, new Rectangle(px, py, T, 7), new Color(20, 14, 10, 255));
+                        _sb.Draw(_px, new Rectangle(px, py + 7, T, 2), new Color(96, 72, 50, 150));
+                    }
+                    if (y == -1)
+                    {
+                        // 挂画线：墙腰上一道浅木条，把两段墙分开
+                        _sb.Draw(_px, new Rectangle(px, py + T - 5, T, 2), new Color(126, 96, 66, 190));
+                        _sb.Draw(_px, new Rectangle(px, py + T - 3, T, 1), new Color(30, 22, 16, 190));
+                    }
+                    // 壁柱：每六格一根，打断一整面木板
+                    if (x > 0 && x < _map.W - 1 && x % 6 == 3)
+                    {
+                        _sb.Draw(_px, new Rectangle(px + 10, py, 12, T), new Color(40, 28, 20, 120));
+                        _sb.Draw(_px, new Rectangle(px + 10, py, 2, T), new Color(18, 12, 9, 170));
+                        _sb.Draw(_px, new Rectangle(px + 20, py, 2, T), new Color(140, 108, 76, 110));
+                    }
+                }
+
+        for (int y = Math.Max(0, y0); y < y1; y++)
         {
             for (int x = x0; x < x1; x++)
             {
@@ -1784,6 +1839,13 @@ public partial class Game1 : Game
                 if (_map.IsRoom && name != null && name.StartsWith("wall"))
                     tc = new Color((int)(_tint.R * 0.70f), (int)(_tint.G * 0.74f), (int)(_tint.B * 0.86f));
                 _sb.Draw(tex, new Rectangle(x * T - cx, y * T - cy, T, T), tc);
+                if (_map.IsRoom && c_is_wall(name) && x > 0 && x < _map.W - 1 && x % 6 == 3)
+                {
+                    int px = x * T - cx, py = y * T - cy;
+                    _sb.Draw(_px, new Rectangle(px + 10, py, 12, T), new Color(40, 28, 20, 120));
+                    _sb.Draw(_px, new Rectangle(px + 10, py, 2, T), new Color(18, 12, 9, 170));
+                    _sb.Draw(_px, new Rectangle(px + 20, py, 2, T), new Color(140, 108, 76, 110));
+                }
                 // 墙脚压一条深色踢脚线：墙与地板不靠颜色也能分清
                 if (_map.IsRoom && name.StartsWith("wall") && name != "wall_top" && name != "wall_eave")
                 {

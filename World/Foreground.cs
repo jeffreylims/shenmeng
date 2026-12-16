@@ -31,24 +31,24 @@ public static class Foreground
     static readonly FgItem[] All =
     {
         // 值班室：门口两侧立柱 + 门楣，右下桌角探进镜头
-        new("room_office", 9, 12, 1, 2, FgStyle.Post),
-        new("room_office", 10, 12, 1, 2, FgStyle.Post),
-        new("room_office", 9, 11, 2, 1, FgStyle.Beam),
-        new("room_office", 2, 12, 3, 1, FgStyle.Plank),
-        new("room_office", 1, 2, 18, 1, FgStyle.Beam),
+        new("room_office", 8, 8, 1, 2, FgStyle.Post),
+        new("room_office", 11, 8, 1, 2, FgStyle.Post),
+        new("room_office", 8, 7, 4, 1, FgStyle.Beam),
+        new("room_office", 2, 8, 3, 1, FgStyle.Plank),
+        new("room_office", 1, 1, 18, 1, FgStyle.Beam),
 
         // 酒馆：门口立柱 + 柜台前沿 + 靠墙板条
-        new("room_tavern", 9, 12, 1, 2, FgStyle.Post),
-        new("room_tavern", 10, 12, 1, 2, FgStyle.Post),
-        new("room_tavern", 9, 11, 2, 1, FgStyle.Beam),
+        new("room_tavern", 8, 8, 1, 2, FgStyle.Post),
+        new("room_tavern", 11, 8, 1, 2, FgStyle.Post),
+        new("room_tavern", 8, 7, 4, 1, FgStyle.Beam),
         new("room_tavern", 4, 6, 6, 1, FgStyle.Plank),
-        new("room_tavern", 1, 2, 18, 1, FgStyle.Beam),
-        new("room_tavern", 12, 11, 3, 1, FgStyle.Plank),
+        new("room_tavern", 1, 1, 18, 1, FgStyle.Beam),
+        new("room_tavern", 12, 8, 3, 1, FgStyle.Plank),
 
         // 机房：门框 + 近处铁板
-        new("room_engine", 9, 12, 1, 2, FgStyle.Post),
-        new("room_engine", 10, 12, 1, 2, FgStyle.Post),
-        new("room_engine", 9, 11, 2, 1, FgStyle.Beam),
+        new("room_engine", 8, 8, 1, 2, FgStyle.Post),
+        new("room_engine", 11, 8, 1, 2, FgStyle.Post),
+        new("room_engine", 8, 7, 4, 1, FgStyle.Beam),
 
         // 村口：码头栏杆 + 低垂树枝 + 近处木箱角
         new("village", 37, 39, 1, 2, FgStyle.Post),
