@@ -25,17 +25,22 @@ public partial class Game1
     Rectangle TalkRect => new(TalkX, TalkY, TalkW, TalkH);
 
     /// <summary>当前可见的话题行（最多四行）及其屏幕矩形，绘制与点击都从这里取。</summary>
+    /// <summary>手上正拿着他想要的那件东西、还没递出去。</summary>
+    bool CanGive(NpcDef n) => n != null && !string.IsNullOrEmpty(n.want)
+        && _items.Contains(n.want) && !_given.Contains(n.id);
+
     List<(int idx, Rectangle r)> TalkRows()
     {
         var rows = new List<(int, Rectangle)>();
         if (_talkNpc == null) return rows;
         var ts = _talkNpc.topics ?? new List<Topic>();
-        if (ts.Count == 0) return rows;
+        int total = ts.Count + (CanGive(_talkNpc) ? 1 : 0);
+        if (total == 0) return rows;
         int say = PixelFont.Wrap(_talkNpc.say, TalkTextW).Count;
         int cy = TalkY + 26 + say * 15 + 12;
         const int slots = 8;          // v30：一人八条，一屏就能全看见，不用滚
-        int from = Math.Clamp(_talkSel - 3, 0, Math.Max(0, ts.Count - slots));
-        for (int s = 0; s < slots && from + s < ts.Count; s++)
+        int from = Math.Clamp(_talkSel - 3, 0, Math.Max(0, total - slots));
+        for (int s = 0; s < slots && from + s < total; s++)
         {
             rows.Add((from + s, new Rectangle(TalkX + 152, cy - 3, TalkW - 166, 16)));
             cy += 17;
@@ -59,21 +64,39 @@ public partial class Game1
         _cam = new Vector2(_cam.X, _cam.Y - 76f);
     }
 
+    /// <summary>把手上的东西递过去：从包里扣掉，他收下，私事这时才开。</summary>
+    bool TalkGive()
+    {
+        var n = _talkNpc;
+        if (!CanGive(n)) return false;
+        _items.Remove(n.want);
+        _given.Add(n.id);
+        _talkText = string.IsNullOrEmpty(n.accept) ? "他收下了，没多说什么。" : n.accept;
+        Sfx.Play("evidence", 0.5f);
+        return true;
+    }
+
     /// <summary>问这一条。缺证据就问不动，给一声闷响当反馈。</summary>
     bool TalkAsk(int idx, bool sfx = true)
     {
         var ts = _talkNpc?.topics;
         if (ts == null || ts.Count == 0) return false;
+        if (idx >= ts.Count) return TalkGive();      // 多出来那一行就是"递给他"
         var t = ts[Math.Clamp(idx, 0, ts.Count - 1)];
         if (!TopicReady(t)) { Sfx.Play("wrong", 0.5f); return false; }
 
         string key = _talkNpc.id + "|" + t.label;   // 用 id 不用名字：改了名字也不至于断掉
         bool again = _spoken.Contains(key);
 
-        if (t.k == "case" && !HasNeed(t))
+        if (t.k == "case" && !HasContra(t))
         {
-            // 没东西，他不说实话，只绕一句
-            _talkText = string.IsNullOrEmpty(t.avoid) ? "那晚我睡下了。别的记不清。" : t.avoid;
+            // 三态之一：手上什么都没有 → 回避；只有一件 → 狡辩，问过两遍就反咬
+            if (!HasNeed(t))
+                _talkText = string.IsNullOrEmpty(t.avoid) ? "那晚我睡下了。别的记不清。" : t.avoid;
+            else
+                _talkText = again
+                    ? "你倒说说，那晚你自己在哪儿？拿一件东西就想把我钉住？"
+                    : "那是两回事。你手上那点东西，串不到一块儿去。";
             _spoken.Add(key);
             Sfx.Play("wrong", 0.45f);
             return true;

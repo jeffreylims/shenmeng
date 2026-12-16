@@ -44,6 +44,7 @@ public class Topic
     public string k { get; set; }         // chat 闲谈 / case 案情 / private 私事 / retract 改口
     public string label { get; set; }
     public List<string> need { get; set; } // 证据 id 或捡到的 item id
+    public List<string> need2 { get; set; } // 记录上的矛盾：这条也有了才算他松口
     public string after { get; set; }      // 要先让某条松口（"名字|话题"）才问得动
     public string text { get; set; }
     public string text2 { get; set; }      // 松口之后再问一遍，说的就不是原来那套了
@@ -52,6 +53,7 @@ public class Topic
 
 public class NpcDef
 {
+    public string accept { get; set; }   // 把东西递给他时，他收下的那一句
     public string id { get; set; }
     public string area { get; set; }
     public int[] pos { get; set; }

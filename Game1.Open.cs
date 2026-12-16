@@ -19,7 +19,7 @@ public partial class Game1
     readonly HashSet<string> _taken = new();   // 已经从柜子里拿走的东西（容器 id|条目名）
 
     /// <summary>现在是不是退潮。20 分钟一轮：前 10 分钟退，后 10 分钟涨。</summary>
-    public bool TideLow => ((int)(_nightT * MinsPerSec) / 10) % 2 == 0;   // 自开场起算，不受收夜封顶影响
+    public bool TideLow => (((NightMinute - NightStart) / 10) % 2) == 1;   // 记录为准：22:40 涨 / 22:50 退 / 23:00 涨
 
     bool OpensTo(ObjDef o) => o != null && o.open != null && o.open.Count > 0;
 

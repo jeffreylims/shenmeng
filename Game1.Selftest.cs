@@ -88,9 +88,12 @@ public partial class Game1
         EnterScene("room_office", 12, 8);
         _npcs.Clear();
         _evidence.Clear();
-        Chk("时间轴 · 开局四段全锁", !TlOpen(0) && !TlOpen(1) && !TlOpen(2) && !TlOpen(3));
-        _evidence.Add("EV_WICK");
-        Chk("时间轴 · 拿到灯塔证物只解锁对应段", TlOpen(2) && !TlOpen(0) && !TlOpen(1) && !TlOpen(3));
+        Chk($"时间轴 · 开局七段全锁（{TlNeed.Length} 段）", Enumerable.Range(0, TlNeed.Length).All(i => !TlOpen(i)));
+        Chk("时间轴 · 七条正好是七个人", Interact.Timeline.Count == 7
+            && new[] { "霍尔曼", "内德", "凯拉", "贝蒂", "科尔", "汤姆", "米拉" }
+                .All(x => Interact.Timeline.Any(t => t.Contains(x))));
+        _evidence.Add("EV_LADDER");
+        Chk("时间轴 · 拿到铁梯那条只解锁对应段", TlOpen(2) && !TlOpen(0) && !TlOpen(1) && !TlOpen(3) && !TlOpen(6));
 
         // 6) 稳定度副作用：降到 0 强制苏醒
         Dream.Stable = 8;
@@ -162,9 +165,9 @@ public partial class Game1
         Chk("目标卡 · 缺一件仍第二阶段", Stage == 1);
         _evidence.Add("EV_WINDOW");
         Chk("目标卡 · 三件齐进对质阶段", Stage == 2);
-        _confronted.Clear(); _clueOwner.Clear();
-        foreach (var t in new[] { "霍尔曼|1", "霍尔曼|2", "内德|1", "内德|2" }) _confronted.Add(t);
-        Chk("目标卡 · 对质满 4 进交卷", Stage == 3);
+        _pressed.Clear();
+        foreach (var t in new[] { "holman|a", "holman|b", "ned|a" }) _pressed.Add(t);
+        Chk($"目标卡 · 松口满 3 条进交卷（{PressCount}）", Stage == 3 && PressCount == 3);
 
         // 12) 结局抉择：两套分支写档/读档
         _verdict = 1; _choice = 0; _choiceOpen = false;
@@ -638,8 +641,13 @@ public partial class Game1
         Chk("私事 · 手上没东西时问不出口（默认锁）", !TopicReady(miraPrivate));
         _items.Add("IT_CHART");
         Chk("私事 · 递错东西照样不开", !TopicReady(miraPrivate));
-        _items.Add(mira.want);
+        OpenTalk("mira");
+        _items.Clear(); _items.Add(mira.want);
+        Chk("私事 · 手上有他想要的东西会多出一行「递给他」", CanGive(_talkNpc));
+        TalkGive();
+        Chk("私事 · 递出去以后包里就没了", !_items.Contains(mira.want) && _given.Contains("mira"));
         Chk("私事 · 递对了才开", TopicReady(miraPrivate));
+        CloseTalk();
 
         // 案情话题：没证据也问得出口，但只会绕；有证据才松口
         var holCase = npcsAll.First(n => n.id == "holman").topics.First(t => t.k == "case");
@@ -670,7 +678,12 @@ public partial class Game1
         bool itemPlaceOk = allItems.All(o =>
         {
             var mm = MapData.Load(Path.Combine(RootDir(), "assets/maps/" + o.area + ".txt"), o.area);
-            return mm != null && o.pos[1] < mm.H && o.pos[0] < mm.W && !Terrain.IsSolid(mm, o.pos[0], o.pos[1]);
+            if (mm == null || o.pos[1] >= mm.H || o.pos[0] >= mm.W) return false;
+            if (!Terrain.IsSolid(mm, o.pos[0], o.pos[1])) return true;
+            // 摆在实心家具/门格上的（后厨门缝那支笔），旁边得站得住人
+            int bx = o.pos[0], by = o.pos[1];
+            return !Terrain.IsSolid(mm, bx - 1, by) || !Terrain.IsSolid(mm, bx + 1, by)
+                || !Terrain.IsSolid(mm, bx, by + 1) || !Terrain.IsSolid(mm, bx, by - 1);
         });
         Chk("物件 · 每一件都落在能站住的地上", itemPlaceOk);
 
@@ -757,22 +770,23 @@ public partial class Game1
         Chk("容器 · 收起来以后面板关掉", _openObj == null);
 
         // 潮汐：20 分钟一轮，退潮才看得见水线底下那三件
-        _nightT = 0f;
-        bool tideLow0 = TideLow;
-        _nightT = 300f;                    // 过了 15 分钟，涨潮
-        bool tideHigh = !TideLow;
-        _nightT = 820f;                    // 40 分钟以后，又退回去
-        bool tideBack = TideLow;
-        Chk($"潮汐 · 一轮 20 分钟、两态能来回切（{tideLow0}/{tideHigh}/{tideBack}）", tideLow0 && tideHigh && tideBack);
+        _nightT = 0f;                       // 22:40 记录写"涨"
+        bool t0 = !TideLow;
+        _nightT = 20f;                      // 22:41 仍是涨
+        bool t41 = !TideLow;
+        _nightT = 300f;                     // 22:55 退
+        bool t15 = TideLow;
+        _nightT = 520f;                     // 23:06 又涨
+        bool tBack = !TideLow;
+        Chk($"潮汐 · 跟值夜记录逐字对上（22:40涨 {t0} / 22:41涨 {t41} / 22:55退 {t15} / 23:06涨 {tBack}）",
+            t0 && t41 && t15 && tBack);
         var tideObjs = Data.Objects.Where(o => o.tide == "low").ToList();
         Chk($"潮汐 · 退潮露出三件（{tideObjs.Count}）", tideObjs.Count == 3);
         EnterScene("island", 12, 10);
-        _nightT = 0f;                       // 退潮
-        bool seenLow = tideObjs.Any(o => NearestObj(300f)?.id == o.id || NearestObj(300f) != null);
-        bool canSeeLow = false;
         StandAt(Data.Objects.First(o => o.id == "tidebones"));
-        canSeeLow = NearestObj(30f) != null;
-        _nightT = 300f;                     // 涨潮
+        _nightT = 300f;                     // 22:55 退潮
+        bool canSeeLow = NearestObj(30f) != null;
+        _nightT = 0f;                       // 22:40 涨潮
         bool canSeeHigh = NearestObj(30f) != null;
         Chk("潮汐 · 退潮能看，涨潮就看不见了", canSeeLow && !canSeeHigh);
 
@@ -787,6 +801,100 @@ public partial class Game1
             lampObjs.Any(o => o.name.Contains("灯芯")) && lampObjs.Any(o => o.name.Contains("油"))
             && lampObjs.Any(o => o.name.Contains("镜")));
         Chk("灯室 · 出口回得去机房", RoomExit.ContainsKey("room_lamp") && RoomExit["room_lamp"].scene == "room_engine");
+
+
+        // 28) v31 四个硬修 + C 段闭环
+        EnterScene("room_office", 12, 8);
+        _evidence.Clear(); _items.Clear(); _given.Clear(); _pressed.Clear(); _taken.Clear();
+
+        // 硬修一：七件东西全都摸得到
+        var floorIt = Data.Objects.Where(o => !string.IsNullOrEmpty(o.item)).Select(o => o.item);
+        var boxIt = Data.Objects.Where(o => o.open != null).SelectMany(o => o.open)
+            .Where(h => !string.IsNullOrEmpty(h.item)).Select(h => h.item);
+        var allIds = floorIt.Concat(boxIt).ToList();
+        Chk($"拿到 · 七件都摸得到（地上/退潮 {floorIt.Count()} + 柜子 {boxIt.Count()}）",
+            allIds.Count == 7 && allIds.Distinct().Count() == 7);
+        Chk("拿到 · 鱼钩在礁石滩退潮那三件里", Data.Objects.Any(o => o.id == "tidebones" && o.item == "IT_HOOK" && o.tide == "low"));
+        Chk("拿到 · 笔在后厨门缝（门格上，能摸）", Data.Objects.Any(o => o.item == "IT_PEN" && o.pos[0] == 20 && o.pos[1] == 1));
+
+        // 硬修二：递要真的抠出去
+        var hol = Data.Npcs.First(n => n.id == "holman");
+        var hp = hol.topics.First(t => t.k == "case");
+        int hpIdx = hol.topics.IndexOf(hp);
+        OpenTalk("holman");
+        _items.Clear(); _evidence.Clear(); _pressed.Clear();
+        _items.Add(hol.want);
+        Chk("递 · 手上有他要的东西，面板就多一行（八条 + 递给他）", CanGive(_talkNpc) && TalkRows().Count == 8);
+        TalkGive();
+        Chk("递 · 递完包里没有那件了", !_items.Contains(hol.want) && _given.Contains("holman"));
+        Chk("递 · 他收下说的是单独一句", _talkText == hol.accept && !string.IsNullOrEmpty(hol.accept));
+        var hPriv = hol.topics.First(t => t.k == "private");
+        Chk("递 · 私事这时才开", TopicReady(hPriv));
+        CloseTalk();
+
+        // 硬修三：潮汐跟值夜记录逐字对上
+        _nightT = 20f;                       // 22:41
+        Chk("潮汐 · 22:41 记录写涨，程序也必须是涨", !TideLow);
+
+        // 对质三态
+        OpenTalk("holman");
+        _evidence.Clear(); _pressed.Clear(); _talkText = null;
+        TalkAsk(hpIdx);
+        Chk("对质 · 无证据 → 回避", _talkText == hp.avoid && !_pressed.Contains("holman|" + hp.label));
+        _evidence.Add(hp.need[0]); _talkText = null;
+        TalkAsk(hpIdx);
+        Chk("对质 · 只有一件 → 狡辩，不算松口", _talkText != null && _talkText != hp.avoid
+            && !_pressed.Contains("holman|" + hp.label));
+        _evidence.Add(hp.need2[0]); _talkText = null;
+        TalkAsk(hpIdx);
+        Chk("对质 · 证据 + 记录上的矛盾 → 松口", _pressed.Contains("holman|" + hp.label));
+        CloseTalk();
+
+        // 硬修四：目标卡在面板开着时收起（画之前先问一遍）
+        OpenTalk("betty");
+        Chk("目标卡 · 对话开着时收起", CardHidden);
+        CloseTalk();
+        OpenContainer(Data.Objects.First(o => o.id == "counter_store"));
+        Chk("目标卡 · 柜子开着时收起", CardHidden);
+        CloseContainer();
+        Chk("目标卡 · 都关了才出来", !CardHidden);
+
+        // C 段：三问三选一
+        void Pick(int a, int b, int c) { _quizPick[0] = a; _quizPick[1] = b; _quizPick[2] = c; }
+        _evidence.Clear(); _evidence.Add("EV_WICK"); _evidence.Add("EV_PILL"); _evidence.Add("EV_WINDOW");
+        _pressed.Clear();
+        Chk("交卷 · 三问正解都是第二个", QzRight == 1 && QzOpt[0].Length == 3 && QzOpt[1].Length == 3 && QzOpt[2].Length == 3);
+
+        _showEnding = false; _verdict = 0; _caseMsg = null; OpenQuiz();
+        Pick(0, 1, 1); JudgeQuiz();
+        Chk("交卷 · 第一问答错就失败，理由点出灯芯", _verdict == 2 && _caseMsg != null && _caseMsg.Contains("灯芯"));
+
+        _showEnding = false; _verdict = 0; _caseMsg = null; OpenQuiz();
+        Pick(1, 0, 1); JudgeQuiz();
+        Chk("交卷 · 第二问答错就失败，理由点出药", _verdict == 2 && _caseMsg != null && _caseMsg.Contains("药"));
+
+        _showEnding = false; _verdict = 0; _caseMsg = null; OpenQuiz();
+        Pick(1, 1, 0); JudgeQuiz();
+        Chk("交卷 · 第三问答错就失败，理由点出窗栓或铁梯", _verdict == 2 && _caseMsg != null
+            && (_caseMsg.Contains("窗栓") || _caseMsg.Contains("铁梯")));
+
+        _evidence.Remove("EV_PILL");
+        _showEnding = false; _verdict = 0; _caseMsg = null; OpenQuiz();
+        Pick(1, 1, 1); JudgeQuiz();
+        Chk("交卷 · 全对但缺一件 = 说得出证不出，并说出缺药瓶",
+            _verdict == 2 && _caseMsg != null && _caseMsg.Contains("证不出") && _caseMsg.Contains("药瓶"));
+
+        _evidence.Add("EV_PILL");
+        _showEnding = false; _verdict = 0; _caseMsg = null; OpenQuiz();
+        Pick(1, 1, 1); JudgeQuiz();
+        Chk("交卷 · 三问全对 + 三件物证在册 = 通过", _verdict == 1 && _showEnding);
+
+        _evidence.Add("EV_BODY");
+        _pressed.Clear(); _pressed.Add("holman|a"); _pressed.Add("ned|b");
+        Chk($"交卷 · 松口不足 3 条不许交卷（{PressCount}）", PressCount == 2 && Stage != 3);
+        _pressed.Add("kayla|c");
+        Chk("交卷 · 松口满 3 条才放行", PressCount == 3 && Stage == 3);
+        _showEnding = false; _verdict = 0;
 
         try { File.Delete(SavePath); } catch { }
         Console.WriteLine(fail == 0 ? "FAILS:0" : $"FAILS:{fail}");

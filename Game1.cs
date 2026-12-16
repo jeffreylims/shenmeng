@@ -34,7 +34,7 @@ public partial class Game1 : Game
     bool _showCase;
     int _caseSel;
     static readonly string[] Suspects = { "霍尔曼", "科尔", "内德", "贝蒂", "凯拉", "汤姆" };
-    static readonly string[] TlNeed = { "EV_LEDGER", "EV_WATCH", "EV_WICK", "EV_BOAT" };
+    static readonly string[] TlNeed = { "EV_BOARD", "EV_BOAT", "EV_LADDER", "EV_LEDGER", "EV_HAIR", "EV_WATCH", "EV_MONEY" };
     bool TlOpen(int idx) => idx >= 0 && idx < TlNeed.Length && _evidence.Contains(TlNeed[idx]);
     readonly int[] _susState = new int[6];   // 0 存疑 1 有嫌疑 2 已排除
     int _clueSel, _caseFocus;               // 0 线索栏 1 人栏
@@ -42,11 +42,11 @@ public partial class Game1 : Game
     readonly Dictionary<string, string> _clueOwner = new();
     string _caseMsg;
     bool _caseMsgBad;
-    int[] _tlOrder = { 2, 0, 3, 1 };
+    int[] _tlOrder = { 2, 5, 0, 4, 6, 1, 3 };
     int _tlSel;
     readonly HashSet<string> _confronted = new();
     int _press;
-    int PressCount => _confronted.Count + _clueOwner.Count(kv => Interact.Link(kv.Key)?.Owner == kv.Value);
+    int PressCount => _pressed.Count(k => Data.Npcs.Any(n => k.StartsWith(n.id + "|")));
     int _verdict;   // 0 未交 1 对 2 错
     NpcDef _talkNpc;
     int _talkSel;
@@ -93,12 +93,15 @@ public partial class Game1 : Game
     Vector2 _walkDir = Vector2.Zero;
     public Game1(string shotPath = null, int shotFrames = 0, string startScene = "village", bool demoTalk = false,
         bool demoCase = false, string at = null, string walk = null, bool noNarr = false, bool doSave = false, string demoConfront = null, string demoEnding = null,
-        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false, bool demoTouch = false, bool demoLook = false, bool demoPause = false, int demoPro = 0, string demoGive = null, string demoAsk = null, float demoClock = -1f)
+        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false, bool demoTouch = false, bool demoLook = false, bool demoPause = false, int demoPro = 0, string demoGive = null, string demoAsk = null, float demoClock = -1f, string demoEv = null, bool demoQuiz = false, int demoPick = -1)
     {
         _demoLook = demoLook;
         _demoGive = demoGive;
         _demoAsk = demoAsk;
         if (demoClock >= 0f) _nightT = demoClock;
+        if (demoEv != null) foreach (var e in demoEv.Split(',')) if (e.Length > 0) _evidence.Add(e);
+        if (demoQuiz) OpenQuiz();
+        if (demoPick >= 0) { OpenQuiz(); _quizPick[0] = 1; _quizQ = 1; _quizSel = 1; }
         _demoPause = demoPause;
         _demoPro = demoPro;
         _demoBrief = demoBrief;
@@ -246,7 +249,8 @@ public partial class Game1 : Game
                 OpenTalk(parts[0]);
                 var tp = _talkNpc?.topics;
                 int idx = tp == null ? -1 : tp.FindIndex(t => t.label == parts[1]);
-                if (idx >= 0) { for (int k = 0; k <= idx && idx < tp.Count; k++) TalkAsk(idx, false); }
+                if (parts[1] == "give") TalkGive();
+                else if (idx >= 0 && idx < tp.Count) TalkAsk(idx, false);
             }
         }
         if (_demoMap) _dreamMap = true;
@@ -492,30 +496,10 @@ public partial class Game1 : Game
         }
         if (_showCase && pressedEnter)
         {
-            if (PressCount >= 4)
-            {
-                var missing = new List<string>();
-                if (!_evidence.Contains("EV_WICK")) missing.Add("灯芯（谁动了灯）");
-                if (!_evidence.Contains("EV_PILL")) missing.Add("药瓶（他为什么没反抗）");
-                if (!_evidence.Contains("EV_WINDOW")) missing.Add("窗栓（人怎么出的屋）");
-                bool named = Suspects[_caseSel] == "霍尔曼";
-                _verdict = named && missing.Count == 0 ? 1 : 2;
-                if (missing.Count > 0)
-                {
-                    _caseMsg = "三件事还缺：" + string.Join("、", missing) + "。只报人名不算定罪。";
-                    _caseMsgBad = true;
-                }
-                else if (!named)
-                {
-                    _caseMsg = $"{Suspects[_caseSel]} 站不住三件事：灯芯、药瓶、窗栓都指向同一个人。";
-                    _caseMsgBad = true;
-                }
-                if (_verdict == 2) Sfx.Play("wrong", 0.8f);
-                _showEnding = true;
-            }
+            if (PressCount >= 3) OpenQuiz();          // 交卷：三问三选一
             else
             {
-                _caseMsg = $"还得再问 {4 - PressCount} 个人。对质满 4 条才能交卷。";
+                _caseMsg = $"还得再问松 {3 - PressCount} 个人。松口满 3 条才能交卷。";
                 _caseMsgBad = true;
             }
         }
@@ -587,6 +571,14 @@ public partial class Game1 : Game
         if (_talkNpc != null)
         {
             UpdateTalk((float)dt);
+            _prevKb = kb;
+            base.Update(gt);
+            return;
+        }
+        if (_quizOpen)
+        {
+            _moveTo = null; _walking = false;
+            UpdateQuiz();
             _prevKb = kb;
             base.Update(gt);
             return;
@@ -829,7 +821,8 @@ public partial class Game1 : Game
     public int SchedIndex => NightMinute >= 23 * 60 + 10 ? 2 : NightMinute >= 22 * 60 + 55 ? 1 : 0;
 
     readonly HashSet<string> _items = new();     // 捡到手上的东西
-    readonly HashSet<string> _pressed = new();   // 已经松过口的话（"名字|话题"）
+    readonly HashSet<string> _pressed = new();   // 已经松过口的话（"npcId|话题"）
+    readonly HashSet<string> _given = new();     // 东西已经递过去的人（递了才开私事）
     readonly HashSet<string> _spoken = new();    // 已经问过一遍的话
     string _itemToast;
     float _itemT;
@@ -1035,7 +1028,7 @@ public partial class Game1 : Game
             _bubbleName = fresh ? "记入案卷 · " + obj.name : obj.name;
             _bubbleText = gated && !known ? obj.view + "\n（只看得见表皮，再往里就糊了。）" : obj.view;
             if (!string.IsNullOrEmpty(obj.item) && _items.Add(obj.item))
-                ShowToast("捡到：" + obj.name + "　（可以递给某个人）");
+                ShowToast("捡到：" + ItemName(obj.item) + "　（可以递给某个人）");
             if (fresh)
             {
                 _evidence.Add(obj.ev);
@@ -1116,11 +1109,27 @@ public partial class Game1 : Game
         _cam = new Vector2(_cam.X, _cam.Y + 76f);
     }
 
+    /// <summary>手上那件东西叫什么（捡起来时说的名字，不是"船骨"）。</summary>
+    static string ItemName(string id) => id switch
+    {
+        "IT_CUFFLINK" => "一枚银袖扣",
+        "IT_CHART" => "一张航线图",
+        "IT_TUITION" => "一张学费单",
+        "IT_IOU" => "一张欠条",
+        "IT_LEDGER" => "一本空白账本",
+        "IT_HOOK" => "一只旧鱼钩",
+        "IT_PEN" => "一支笔",
+        _ => id
+    };
+
     bool HasNeed(Topic t) => t.need == null || t.need.Count == 0 || t.need.All(n => _evidence.Contains(n) || _items.Contains(n));
+
+    /// <summary>记录上的矛盾也到手了——这才叫松口。</summary>
+    bool HasContra(Topic t) => t.need2 == null || t.need2.Count == 0 || t.need2.All(n => _evidence.Contains(n));
 
     /// <summary>案情话题永远问得出口（没东西他就绕）；私事要先把东西递到手上；改口要前置那条松过。</summary>
     bool TopicReady(Topic t)
-        => (t.k != "private" || HasNeed(t))
+        => (t.k != "private" || _given.Contains(_talkNpc?.id ?? ""))
            && (string.IsNullOrEmpty(t.after) || _pressed.Contains(t.after));
 
     string SavePath => Path.Combine(RootDir(), "save.json");
@@ -1247,7 +1256,7 @@ public partial class Game1 : Game
         _sb.Draw(_px, new Rectangle(x, y, w, 2), new Color(198, 162, 96));
         _sb.Draw(_px, new Rectangle(x, y + h - 2, w, 2), new Color(198, 162, 96));
         PixelFont.Draw(_sb, "案 卷", x + 14, y + 8, new Color(238, 220, 180));
-        string head = $"{(_layer > 1 ? $"第{_layer}层 · 案子还在" : "第一夜")} · 对质 {PressCount}/4 · 反面 {ReverseCount}/4";
+        string head = $"{(_layer > 1 ? $"第{_layer}层 · 案子还在" : "第一夜")} · 松口 {PressCount}/3 · 反面 {ReverseCount}/4";
         PixelFont.Draw(_sb, head, x + w - 14 - PixelFont.Measure(head), y + 8, new Color(150, 138, 114));
 
         if (_caseFocus == 3)
@@ -1345,7 +1354,7 @@ public partial class Game1 : Game
                 _sb.Draw(_px, new Rectangle(sx + segw - 6, ty + 6, 3, 3), new Color(110, 98, 78));
         }
         if (anyWrong && _caseMsg == null)
-            PixelFont.Draw(_sb, "有些段挨不上，顺序不对。", x + 14, y + h - 46, new Color(196, 132, 104));
+            PixelFont.Draw(_sb, "这里对不上。", x + 14, y + h - 46, new Color(196, 132, 104));
 
         // 提示行
         string verdictTip = PressCount >= 3 ? "   Enter 交卷" : "";
@@ -1580,6 +1589,7 @@ public partial class Game1 : Game
         }
 
         if (_showCase) { DrawCase(); return; }
+        if (_quizOpen) { DrawQuiz(); return; }
         if (_openObj != null) { DrawOpen(); return; }
         if (_talkNpc != null) { DrawTalk(); return; }
 

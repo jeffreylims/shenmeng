@@ -26,7 +26,7 @@ public partial class Game1
         return miss.Count == 0 ? "" : "缺 " + string.Join(" · ", miss);
     }
 
-    int Stage => !_evidence.Contains("EV_BODY") ? 0 : KeyCount < 3 ? 1 : PressCount < 4 ? 2 : 3;
+    int Stage => !_evidence.Contains("EV_BODY") ? 0 : KeyCount < 3 ? 1 : PressCount < 3 ? 2 : 3;
 
     static readonly string[] StageName = { "看遗体", "凑三件关键证物", "对质镇上的人", "案卷交卷" };
 
@@ -105,9 +105,13 @@ public partial class Game1
         return "三件事对上同一个人";
     }
 
+    /// <summary>任何面板开着，目标卡都得收起（交给自测检查）。</summary>
+    bool CardHidden => _showEnding || _showCase || _awake || _briefing
+        || _talkNpc != null || _openObj != null || _quizOpen || _paused || _prologue;
+
     void DrawObjectiveCard()
     {
-        if (_showEnding || _showCase || _awake || _briefing) return;
+        if (CardHidden) return;
         int w = 216, x = VW - w - 8, y = 8;
         int h = 26 + 18 + 8 + QuizQ.Length * 30 + 8;
         _sb.Draw(_px, new Rectangle(x, y, w, h), new Color(10, 11, 14, 232));
