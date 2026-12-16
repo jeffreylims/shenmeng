@@ -34,8 +34,50 @@ public partial class Game1 : Game
     bool _showCase;
     int _caseSel;
     static readonly string[] Suspects = { "霍尔曼", "科尔", "内德", "贝蒂", "凯拉", "汤姆" };
-    static readonly string[] TlNeed = { "EV_BOARD", "EV_BOAT", "EV_LADDER", "EV_LEDGER", "EV_HAIR", "EV_WATCH", "EV_MONEY" };
-    bool TlOpen(int idx) => idx >= 0 && idx < TlNeed.Length && _evidence.Contains(TlNeed[idx]);
+    // 时间轴是七件事的发生顺序，不是"谁在哪"。空串＝不用证据。
+    static readonly string[] TlNeed = { "", "EV_WICK", "EV_WATCH", "EV_LADDER", "EV_WINDOW", "EV_HAIR", "" };
+    const string TlTopic0 = "cole|酒账上那两笔";   // 第一段靠问过老科尔那句话解锁
+    bool TlOpen(int idx)
+    {
+        if (idx < 0 || idx >= TlNeed.Length) return false;
+        if (idx == 6) return true;                    // 你到场：本就在场
+        if (idx == 0) return _spoken.Contains(TlTopic0);
+        return _evidence.Contains(TlNeed[idx]);
+    }
+
+    /// <summary>把 "21:20 ……" 取成分钟数。</summary>
+    static int TlMin(string s) =>
+        int.TryParse(s.AsSpan(0, 2), out var h) && int.TryParse(s.AsSpan(3, 2), out var m) ? h * 60 + m : -1;
+
+    /// <summary>这一段放在第 pos 格，跟前后已证实的段比先后。同刻并列任意顺序都算对。</summary>
+    bool TlSlotOk(int pos)
+    {
+        int idx = _tlOrder[pos];
+        if (!TlOpen(idx) || idx >= Interact.Timeline.Count) return true;
+        int t = TlMin(Interact.Timeline[idx]);
+        if (t < 0) return true;
+        for (int k = 0; k < _tlOrder.Length; k++)
+        {
+            if (k == pos) continue;
+            int j = _tlOrder[k];
+            if (!TlOpen(j) || j >= Interact.Timeline.Count) continue;
+            int u = TlMin(Interact.Timeline[j]);
+            if (u < 0) continue;
+            if (k < pos && u > t) return false;      // 前头排了个更晚的
+            if (k > pos && u < t) return false;      // 后头排了个更早的
+        }
+        return true;
+    }
+
+    /// <summary>排错时说清是哪种错：还没证实的段夹在里头，或者先后反了。</summary>
+    string TlFault()
+    {
+        for (int i = 0; i < _tlOrder.Length; i++)
+            if (!TlOpen(_tlOrder[i])) return "这里对不上。这一段还不到时候。";
+        for (int i = 0; i < _tlOrder.Length; i++)
+            if (!TlSlotOk(i)) return "这里对不上。先后反了。";
+        return null;
+    }
     readonly int[] _susState = new int[6];   // 0 存疑 1 有嫌疑 2 已排除
     int _clueSel, _caseFocus;               // 0 线索栏 1 人栏
     bool _linking;
@@ -93,7 +135,7 @@ public partial class Game1 : Game
     Vector2 _walkDir = Vector2.Zero;
     public Game1(string shotPath = null, int shotFrames = 0, string startScene = "village", bool demoTalk = false,
         bool demoCase = false, string at = null, string walk = null, bool noNarr = false, bool doSave = false, string demoConfront = null, string demoEnding = null,
-        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false, bool demoTouch = false, bool demoLook = false, bool demoPause = false, int demoPro = 0, string demoGive = null, string demoAsk = null, float demoClock = -1f, string demoEv = null, bool demoQuiz = false, int demoPick = -1)
+        string demoAbility = null, int demoStable = -1, bool selftest = false, bool caseEmpty = false, bool demoBrief = false, bool demoMap = false, bool demoCycle = false, bool demoChoice = false, string demoOutcome = null, string demoCut = null, bool demoRecord = false, bool demoTouch = false, bool demoLook = false, bool demoPause = false, int demoPro = 0, string demoGive = null, string demoAsk = null, float demoClock = -1f, string demoEv = null, bool demoQuiz = false, int demoPick = -1, string demoTl = null)
     {
         _demoLook = demoLook;
         _demoGive = demoGive;
@@ -101,6 +143,14 @@ public partial class Game1 : Game
         if (demoClock >= 0f) _nightT = demoClock;
         if (demoEv != null) foreach (var e in demoEv.Split(',')) if (e.Length > 0) _evidence.Add(e);
         if (demoQuiz) OpenQuiz();
+        if (demoTl != null)
+        {
+            SeedFakeClue();
+            _showCase = true; _caseFocus = 2; _caseSel = 0; _tlSel = 0;
+            _tlOrder = demoTl == "bad" ? new[] { 0, 1, 3, 2, 4, 5, 6 } : new[] { 0, 1, 2, 3, 4, 5, 6 };
+            foreach (var e in new[] { "EV_WICK", "EV_WATCH", "EV_LADDER", "EV_WINDOW", "EV_HAIR" }) _evidence.Add(e);
+            _spoken.Add(TlTopic0);
+        }
         if (demoPick >= 0) { OpenQuiz(); _quizPick[0] = 1; _quizQ = 1; _quizSel = 1; }
         _demoPause = demoPause;
         _demoPro = demoPro;
@@ -1330,32 +1380,36 @@ public partial class Game1 : Game
             PixelFont.Draw(_sb, txt, rx + rw - 7 - PixelFont.Measure(txt), ey + 5, col);
         }
 
-        // 时间轴：一行四段，可排序
-        int ty = y + 250;
+        // 时间轴：两列竖排七段，可挪顺序
+        int ty = y + 252;
         bool focusTl = _caseFocus == 2;
-        _sb.Draw(_px, new Rectangle(x + 14, ty - 10, w - 28, 1), new Color(70, 60, 46));
-        PixelFont.Draw(_sb, "时间轴 · 左右挪，顺序自己排", x + 14, ty - 26,
+        int nseg = _tlOrder.Length;
+        _sb.Draw(_px, new Rectangle(x + 14, ty - 12, w - 28, 1), new Color(70, 60, 46));
+        PixelFont.Draw(_sb, "时间轴 · 先后自己排", x + 14, ty - 28,
             focusTl ? new Color(226, 196, 132) : new Color(160, 146, 118));
-        int segw = (w - 34) / Math.Max(1, _tlOrder.Length);
-        bool anyWrong = false;
-        for (int i = 0; i < _tlOrder.Length; i++)
+        {
+            var fault = _caseMsg == null ? TlFault() : null;
+            if (fault != null)
+                PixelFont.Draw(_sb, fault, x + w - 14 - PixelFont.Measure(fault), ty - 28,
+                    fault.Contains("时候") ? new Color(176, 158, 116) : new Color(196, 132, 104));
+        }
+        int colW = (w - 34) / 2, rows = (nseg + 1) / 2;
+        for (int i = 0; i < nseg; i++)
         {
             int idx = _tlOrder[i];
             bool open = TlOpen(idx);
-            bool wrong = open && idx != i;
-            if (wrong) anyWrong = true;
+            bool wrong = open && !TlSlotOk(i);
             bool sel = focusTl && i == _tlSel && open;
-            int sx = x + 16 + i * segw;
-            if (sel) _sb.Draw(_px, new Rectangle(sx - 3, ty - 4, segw - 2, 20), new Color(54, 45, 28, 230));
+            int sx = x + 16 + (i / rows) * colW;
+            int sy = ty + (i % rows) * 14;
+            if (sel) _sb.Draw(_px, new Rectangle(sx - 3, sy - 2, colW - 6, 13), new Color(54, 45, 28, 230));
             string num = (i + 1).ToString();
-            PixelFont.Draw(_sb, num, sx, ty, !open ? new Color(96, 88, 76) : wrong ? new Color(208, 110, 92) : new Color(198, 162, 96));
-            PixelFont.Draw(_sb, open ? Interact.Timeline[idx] : "—— 未证实", sx + 11, ty,
-                open ? new Color(190, 180, 160) : new Color(104, 98, 88));
-            if (i < _tlOrder.Length - 1)
-                _sb.Draw(_px, new Rectangle(sx + segw - 6, ty + 6, 3, 3), new Color(110, 98, 78));
+            PixelFont.Draw(_sb, num, sx, sy,
+                !open ? new Color(96, 88, 76) : wrong ? new Color(208, 110, 92) : new Color(198, 162, 96));
+            string line = open ? Interact.Timeline[idx] : "—— 未证实";
+            PixelFont.Draw(_sb, PixelFont.Clip(line, colW - 20), sx + 11, sy,
+                open ? (wrong ? new Color(206, 146, 128) : new Color(190, 180, 160)) : new Color(104, 98, 88));
         }
-        if (anyWrong && _caseMsg == null)
-            PixelFont.Draw(_sb, "这里对不上。", x + 14, y + h - 46, new Color(196, 132, 104));
 
         // 提示行
         string verdictTip = PressCount >= 3 ? "   Enter 交卷" : "";

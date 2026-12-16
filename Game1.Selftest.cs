@@ -88,12 +88,45 @@ public partial class Game1
         EnterScene("room_office", 12, 8);
         _npcs.Clear();
         _evidence.Clear();
-        Chk($"时间轴 · 开局七段全锁（{TlNeed.Length} 段）", Enumerable.Range(0, TlNeed.Length).All(i => !TlOpen(i)));
-        Chk("时间轴 · 七条正好是七个人", Interact.Timeline.Count == 7
-            && new[] { "霍尔曼", "内德", "凯拉", "贝蒂", "科尔", "汤姆", "米拉" }
-                .All(x => Interact.Timeline.Any(t => t.Contains(x))));
+        Chk($"时间轴 · 开局只剩“你到场”那段亮着（{TlNeed.Length} 段）",
+            TlOpen(6) && Enumerable.Range(0, 6).All(i => !TlOpen(i)));
+        Chk("时间轴 · 七段都是事件，不是“谁在哪”", Interact.Timeline.Count == 7
+            && Interact.Timeline.All(t =>
+            {
+                var parts = t.Split(' ');
+                if (parts.Length < 2) return false;
+                return !new[] { "霍尔曼", "内德", "凯拉", "贝蒂", "科尔", "汤姆", "米拉" }.Contains(parts[1]);
+            }));
+        // 时点严格递增，且不出现记录之外的时刻
+        var tlTimes = Interact.Timeline.Select(TlMin).ToList();
+        Chk("时间轴 · 七段时点严格递增", tlTimes.Zip(tlTimes.Skip(1), (a, b) => b > a).All(x => x));
+        Chk("时间轴 · 没有记录之外的时点", tlTimes.All(t => t >= 21 * 60 && t <= 22 * 60 + 40)
+            && Interact.Timeline.All(t => t.Length > 5 && t[2] == ':'));
+        Chk("时间轴 · 每段解锁条件都在库里",
+            TlNeed.Where(e => e.Length > 0).All(e => Data.Objects.Any(o => o.ev == e))
+            && TlTopic0 == "cole|酒账上那两笔"
+            && Data.Npcs.Any(n => n.id == "cole" && n.topics.Any(t => t.label == "酒账上那两笔")));
         _evidence.Add("EV_LADDER");
-        Chk("时间轴 · 拿到铁梯那条只解锁对应段", TlOpen(2) && !TlOpen(0) && !TlOpen(1) && !TlOpen(3) && !TlOpen(6));
+        Chk("时间轴 · 拿到铁梯那条只解锁对应段", TlOpen(3) && !TlOpen(0) && !TlOpen(1) && !TlOpen(2) && !TlOpen(4));
+        // 同一刻并列：随便怎么换都算对
+        {
+            string seg3 = Interact.Timeline[3];
+            Interact.Timeline[3] = Interact.Timeline[2];      // 硬凑一个并列
+            _evidence.Add("EV_WATCH"); _evidence.Add("EV_WINDOW");
+            _tlOrder = new[] { 0, 1, 2, 3, 4, 5, 6 };
+            bool tieOk = TlSlotOk(2) && TlSlotOk(3);
+            Interact.Timeline[3] = seg3;                      // 复原
+            Chk("时间轴 · 同一时点两段互换不报错", tieOk);
+            _tlOrder = new[] { 0, 1, 3, 2, 4, 5, 6 };
+            Chk("时间轴 · 先后排反了会被点出来", !TlSlotOk(2) && TlSlotOk(0));
+            Chk("时间轴 · 排错的理由不是空话", TlFault() != null && TlFault().Contains("对不上"));
+            _evidence.Remove("EV_WATCH");
+            _tlOrder = new[] { 0, 1, 2, 3, 4, 5, 6 };
+            Chk("时间轴 · 有一段没证实就说“还不到时候”", TlFault() != null && TlFault().Contains("时候"));
+            _evidence.Add("EV_WATCH"); _evidence.Add("EV_WICK"); _evidence.Add("EV_HAIR");
+            _spoken.Add(TlTopic0);
+            Chk("时间轴 · 排对了就不再喊对不上", TlFault() == null);
+        }
 
         // 6) 稳定度副作用：降到 0 强制苏醒
         Dream.Stable = 8;

@@ -16,6 +16,7 @@ public static class Program
         bool noNarr = false, doSave = false;
         string confront = null, ending = null, ability = null;
         int stable = -1, proPage = 0;
+        string demoTl = null;
         bool selftest = false, caseEmpty = false, brief = false, dreamMap = false, demoCycle = false, demoChoice = false, demoRecord = false, demoTouch = false, demoLook = false, demoPause = false;
         string demoOutcome = null, demoCut = null, give = null, ask = null, evs = null;
         bool quiz = false;
@@ -54,6 +55,7 @@ public static class Program
             else if (args[i] == "--ask" && i + 1 < args.Length) ask = args[++i];
             else if (args[i] == "--clock" && i + 1 < args.Length) clock = float.Parse(args[++i]);
             else if (args[i] == "--ev" && i + 1 < args.Length) evs = args[++i];
+            else if (args[i] == "--tl" && i + 1 < args.Length) demoTl = args[++i];
             else if (args[i] == "--quiz") quiz = true;
             else if (args[i] == "--quizsel" && i + 1 < args.Length) pick = int.Parse(args[++i]);
         }
@@ -63,7 +65,7 @@ public static class Program
             g.Run();
             return;
         }
-        using var game = new Game1(shot, frames, scene, talk, caseFile, at, walk, noNarr, doSave, confront, ending, ability, stable, false, caseEmpty, brief, dreamMap, demoCycle, demoChoice, demoOutcome, demoCut, demoRecord, demoTouch, demoLook, demoPause, proPage, give, ask, clock, evs, quiz, pick);
+        using var game = new Game1(shot, frames, scene, talk, caseFile, at, walk, noNarr, doSave, confront, ending, ability, stable, false, caseEmpty, brief, dreamMap, demoCycle, demoChoice, demoOutcome, demoCut, demoRecord, demoTouch, demoLook, demoPause, proPage, give, ask, clock, evs, quiz, pick, demoTl);
         game.Run();
     }
 }
