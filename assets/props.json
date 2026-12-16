@@ -610,5 +610,393 @@
   "w": 2,
   "h": 2,
   "solid": true
+ },
+ {
+  "kind": "notice",
+  "room": "room_office",
+  "x": 5,
+  "y": 1,
+  "w": 1,
+  "h": 1,
+  "wall": true
+ },
+ {
+  "kind": "clock",
+  "room": "room_office",
+  "x": 12,
+  "y": 1,
+  "w": 1,
+  "h": 1,
+  "wall": true
+ },
+ {
+  "kind": "ropecoil",
+  "room": "room_office",
+  "x": 11,
+  "y": 1,
+  "w": 1,
+  "h": 1,
+  "wall": true
+ },
+ {
+  "kind": "sack",
+  "room": "room_office",
+  "x": 1,
+  "y": 2,
+  "w": 1,
+  "h": 1,
+  "solid": true,
+  "rot": -8
+ },
+ {
+  "kind": "bucket",
+  "room": "room_office",
+  "x": 13,
+  "y": 6,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "plank",
+  "room": "room_office",
+  "x": 5,
+  "y": 8,
+  "w": 2,
+  "h": 1,
+  "rot": -7
+ },
+ {
+  "kind": "stool",
+  "room": "room_office",
+  "x": 14,
+  "y": 7,
+  "w": 1,
+  "h": 1,
+  "solid": true,
+  "rot": 90
+ },
+ {
+  "kind": "crate",
+  "room": "room_office",
+  "x": 19,
+  "y": 7,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "net",
+  "room": "room_tavern",
+  "x": 5,
+  "y": 1,
+  "w": 2,
+  "h": 1,
+  "wall": true
+ },
+ {
+  "kind": "fishbone",
+  "room": "room_tavern",
+  "x": 9,
+  "y": 1,
+  "w": 1,
+  "h": 1,
+  "wall": true
+ },
+ {
+  "kind": "oillamp",
+  "room": "room_tavern",
+  "x": 12,
+  "y": 1,
+  "w": 1,
+  "h": 1,
+  "wall": true
+ },
+ {
+  "kind": "barrel",
+  "room": "room_tavern",
+  "x": 2,
+  "y": 5,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "sack",
+  "room": "room_tavern",
+  "x": 19,
+  "y": 6,
+  "w": 1,
+  "h": 1,
+  "solid": true,
+  "rot": -10
+ },
+ {
+  "kind": "bucket",
+  "room": "room_tavern",
+  "x": 11,
+  "y": 7,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "stool",
+  "room": "room_tavern",
+  "x": 18,
+  "y": 8,
+  "w": 1,
+  "h": 1,
+  "solid": true,
+  "rot": 90
+ },
+ {
+  "kind": "bottle",
+  "room": "room_tavern",
+  "x": 15,
+  "y": 8,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "net",
+  "room": "room_store",
+  "x": 5,
+  "y": 1,
+  "w": 2,
+  "h": 1,
+  "wall": true
+ },
+ {
+  "kind": "fishbone",
+  "room": "room_store",
+  "x": 11,
+  "y": 1,
+  "w": 1,
+  "h": 1,
+  "wall": true
+ },
+ {
+  "kind": "oillamp",
+  "room": "room_store",
+  "x": 9,
+  "y": 1,
+  "w": 1,
+  "h": 1,
+  "wall": true
+ },
+ {
+  "kind": "sack",
+  "room": "room_store",
+  "x": 1,
+  "y": 6,
+  "w": 1,
+  "h": 1,
+  "solid": true,
+  "rot": -9
+ },
+ {
+  "kind": "plank",
+  "room": "room_store",
+  "x": 11,
+  "y": 6,
+  "w": 2,
+  "h": 1,
+  "rot": 6
+ },
+ {
+  "kind": "bucket",
+  "room": "room_store",
+  "x": 15,
+  "y": 5,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "barrel",
+  "room": "room_store",
+  "x": 19,
+  "y": 6,
+  "w": 1,
+  "h": 1,
+  "solid": true,
+  "rot": 90
+ },
+ {
+  "kind": "notice",
+  "room": "room_kayla",
+  "x": 7,
+  "y": 1,
+  "w": 1,
+  "h": 1,
+  "wall": true
+ },
+ {
+  "kind": "clock",
+  "room": "room_kayla",
+  "x": 10,
+  "y": 1,
+  "w": 1,
+  "h": 1,
+  "wall": true
+ },
+ {
+  "kind": "ropecoil",
+  "room": "room_kayla",
+  "x": 4,
+  "y": 1,
+  "w": 1,
+  "h": 1,
+  "wall": true
+ },
+ {
+  "kind": "crate",
+  "room": "room_kayla",
+  "x": 12,
+  "y": 3,
+  "w": 1,
+  "h": 1,
+  "solid": true,
+  "rot": 90
+ },
+ {
+  "kind": "sack",
+  "room": "room_kayla",
+  "x": 18,
+  "y": 5,
+  "w": 1,
+  "h": 1,
+  "solid": true,
+  "rot": -12
+ },
+ {
+  "kind": "bucket",
+  "room": "room_kayla",
+  "x": 12,
+  "y": 6,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "bottle",
+  "room": "room_kayla",
+  "x": 13,
+  "y": 8,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "boots",
+  "room": "room_kayla",
+  "x": 19,
+  "y": 6,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "ropecoil",
+  "room": "room_engine",
+  "x": 4,
+  "y": 1,
+  "w": 1,
+  "h": 1,
+  "wall": true
+ },
+ {
+  "kind": "oillamp",
+  "room": "room_engine",
+  "x": 8,
+  "y": 1,
+  "w": 1,
+  "h": 1,
+  "wall": true
+ },
+ {
+  "kind": "notice",
+  "room": "room_engine",
+  "x": 11,
+  "y": 1,
+  "w": 1,
+  "h": 1,
+  "wall": true
+ },
+ {
+  "kind": "sack",
+  "room": "room_engine",
+  "x": 1,
+  "y": 5,
+  "w": 1,
+  "h": 1,
+  "solid": true,
+  "rot": -9
+ },
+ {
+  "kind": "plank",
+  "room": "room_engine",
+  "x": 12,
+  "y": 6,
+  "w": 2,
+  "h": 1,
+  "rot": -10
+ },
+ {
+  "kind": "bucket",
+  "room": "room_engine",
+  "x": 11,
+  "y": 5,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "barrel",
+  "room": "room_engine",
+  "x": 18,
+  "y": 8,
+  "w": 1,
+  "h": 1,
+  "solid": true,
+  "rot": 90
+ },
+ {
+  "kind": "bottle",
+  "room": "room_engine",
+  "x": 16,
+  "y": 6,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "sack",
+  "room": "room_office",
+  "x": 13,
+  "y": 3,
+  "w": 1,
+  "h": 1,
+  "solid": true,
+  "rot": 8
+ },
+ {
+  "kind": "sack",
+  "room": "room_tavern",
+  "x": 3,
+  "y": 3,
+  "w": 1,
+  "h": 1,
+  "solid": true,
+  "rot": 6
+ },
+ {
+  "kind": "bucket",
+  "room": "room_kayla",
+  "x": 1,
+  "y": 5,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "bottle",
+  "room": "room_kayla",
+  "x": 16,
+  "y": 6,
+  "w": 1,
+  "h": 1
  }
 ]

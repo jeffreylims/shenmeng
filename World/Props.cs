@@ -13,6 +13,8 @@ public class PropDef
     public int w { get; set; }
     public int h { get; set; }
     public bool solid { get; set; }
+    public float rot { get; set; }      // 歪/倒：绕底边中点转的角度
+    public bool wall { get; set; }      // 挂墙上的，不画接触阴影
 }
 
 public static class Props

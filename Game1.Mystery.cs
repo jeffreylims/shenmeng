@@ -67,7 +67,11 @@ public partial class Game1
         _wrongLinks++;
         if (_wrongLinks < 3)
         {
-            _caseMsg += "（挂错 " + _wrongLinks + "/3，再错就撑不住了）";
+            // v35：犯错和梦变薄是同一条轴——第一次轻、第二次重
+            int cost = _wrongLinks == 1 ? 10 : 25;
+            Dream.Stable = Math.Max(0, Dream.Stable - cost);
+            _caseMsg += $"（挂错 {_wrongLinks}/3，稳定度 −{cost}，再错就撑不住了）";
+            if (Dream.Stable <= 0) { _awake = true; _awakeT = 0f; _wrongLinks = 0; Sfx.Play("wake", 1f); }
             return;
         }
         Dream.Stable = 0;

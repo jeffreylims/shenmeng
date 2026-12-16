@@ -63,7 +63,8 @@ public partial class Game1
         Dream.Recovered = 0;
         TryAbility(Ability.Echo);
         Chk("药瓶 · 共鸣入案", _evidence.Contains("EV_PILL"));
-        Chk("药瓶 · 关键物证回收 +10（−9+10）", Dream.Stable == Math.Min(100, st0 + 1));
+        Chk($"药瓶 · 关键物证只回 {Dream.Recover}（−{Dream.Cost(Ability.Echo)}+{Dream.Recover}）",
+            Dream.Stable == Math.Min(100, st0 - Dream.Cost(Ability.Echo) + Dream.Recover));
         Chk("药瓶 · 回收计数 +1", Dream.Recovered == 1);
 
         StandAt(wick);
@@ -149,6 +150,29 @@ public partial class Game1
         LoadGame();
         Chk("存档 · 读回 stable", Dream.Stable == 63);
         Chk("存档 · 读回能力次数", Dream.Used[2] == 3 && Dream.Recovered == 2);
+
+        // v35 平衡：只做最低需求（回溯开灯芯、共鸣开药瓶、重影开窗栓），通关时稳定度必须 ≤ 60
+        {
+            Dream.Reset();
+            _evidence.Clear(); _awake = false; _showCase = false;
+            EnterScene("room_office", 12, 8);
+            foreach (var (id, ab) in new[] { ("wicktool", Ability.Back), ("bottle", Ability.Echo), ("window", Ability.Ghost) })
+            {
+                StandAt(Data.Objects.First(o => o.id == id));
+                TryAbility(ab);
+            }
+            Chk("平衡 · 最低需求三件关键物证到手", _evidence.Contains("EV_WICK") && _evidence.Contains("EV_PILL") && _evidence.Contains("EV_WINDOW"));
+            Chk($"平衡 · 最低需求通关时稳定度 ≤ 60（实得 {Dream.Stable}）", Dream.Stable <= 60);
+            Dream.Reset();
+            _wrongLinks = 0; _awake = false;
+            WrongLink();
+            Chk("平衡 · 挂错第一次扣 10", Dream.Stable == 90);
+            WrongLink();
+            Chk("平衡 · 挂错第二次扣 25", Dream.Stable == 65 && !_awake);
+            WrongLink();
+            Chk("平衡 · 挂错第三次强制苏醒", _awake && Dream.Stable == 0);
+            _awake = false; _wrongLinks = 0; Dream.Reset();
+        }
 
         // v34：室内重排后，五个房间从门口走得到每一件东西旁边
         foreach (var rn in new[] { "room_tavern", "room_office", "room_store", "room_kayla", "room_engine" })

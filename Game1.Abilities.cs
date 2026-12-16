@@ -83,7 +83,7 @@ public partial class Game1
                 if (gated && Dream.Recovered < 3)
                 {
                     Dream.Recovered++;
-                    Dream.Stable = Math.Min(Dream.Max, Dream.Stable + 10);
+                    Dream.Stable = Math.Min(Dream.Max, Dream.Stable + Dream.Recover);
                 }
             }
         }
