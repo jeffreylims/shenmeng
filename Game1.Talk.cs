@@ -26,7 +26,8 @@ public partial class Game1
         {
             int say = _talkNpc == null ? 0 : PixelFont.Wrap(_talkNpc.say, TalkTextW).Count;
             int rows = _talkNpc == null ? 0 : Math.Min(9, (_talkNpc.topics?.Count ?? 0) + (CanGive(_talkNpc) ? 1 : 0));
-            return 26 + say * 15 + 10 + Math.Max(1, rows) * 17 + 24;
+            // 底部留两行：上面一行是操作提示，下面一行只说"这一条为什么问不出口"
+            return 26 + say * 15 + 10 + Math.Max(1, rows) * 17 + 41;
         }
     }
     static int TalkX => 24;
@@ -148,21 +149,23 @@ public partial class Game1
         }
         if (_in.Back) { CloseTalk(); return; }
 
-        if (_in.MenuUp) _talkSel = (_talkSel + ts.Count - 1) % Math.Max(1, ts.Count);
-        if (_in.MenuDown) _talkSel = (_talkSel + 1) % Math.Max(1, ts.Count);
+        // 行数要算上“递给他”那一行，否则键盘永远选不到它
+        int total = ts.Count + (CanGive(_talkNpc) ? 1 : 0);
+        if (_in.MenuUp) _talkSel = (_talkSel + total - 1) % Math.Max(1, total);
+        if (_in.MenuDown) _talkSel = (_talkSel + 1) % Math.Max(1, total);
 
         // 滚轮也翻话题：手放在鼠标上就不用回键盘
         int wheel = Mouse.GetState().ScrollWheelValue;
-        if (wheel != _wheelPrev && ts.Count > 1)
+        if (wheel != _wheelPrev && total > 1)
         {
             int step = wheel > _wheelPrev ? -1 : 1;
-            _talkSel = (_talkSel + ts.Count + step) % ts.Count;
+            _talkSel = (_talkSel + total + step) % total;
             _wheelPrev = wheel;
         }
 
-        // 鼠标悬停就给高亮，点哪儿问哪儿
+        // 鼠标悬停就给高亮，点哪儿问哪儿；出图时不让默认鼠标位置抢走光标
         _talkHover = -1;
-        if (TryMouseInternal(out var ip))
+        if (_shotPath == null && TryMouseInternal(out var ip))
         {
             int hover = TalkRowAt(ip);
             if (hover >= 0) { _talkSel = hover; _talkHover = hover; }

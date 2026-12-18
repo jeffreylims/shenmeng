@@ -374,14 +374,14 @@ public partial class Game1
 
         // 15c) 立绘尺寸 / 紧张态 / 家具不可站上
         int badHi = 0, noTense = 0;
-        foreach (var id in new[] { "player", "holman", "cole", "ned", "betty", "kayla", "tom" })
+        foreach (var id in new[] { "player", "holman", "cole", "ned", "betty", "kayla", "tom", "mira" })
         {
             var hi = Px.Get(Px.PortraitHi, id);
             if (hi == null || hi.Width != 512 || hi.Height != 640) badHi++;
             if (Px.Get(Px.PortraitHi, id + "_tense") == null) noTense++;
         }
-        Chk($"立绘 · 七人 512×640（异常 {badHi}）", badHi == 0);
-        Chk($"立绘 · 七人紧张态齐备（缺 {noTense}）", noTense == 0);
+        Chk($"立绘 · 八人 512×640（异常 {badHi}）", badHi == 0);
+        Chk($"立绘 · 八人紧张态齐备（缺 {noTense}）", noTense == 0);
 
         int solidProps = 0, walkable = 0;
         foreach (var rm in new[] { "room_tavern", "room_store", "room_kayla", "room_engine", "room_office" })

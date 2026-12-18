@@ -312,6 +312,7 @@ public partial class Game1 : Game
                 var tp = _talkNpc?.topics;
                 int idx = tp == null ? -1 : tp.FindIndex(t => t.label == parts[1]);
                 if (parts[1] == "give") TalkGive();
+                else if (parts[1].StartsWith("@") && int.TryParse(parts[1][1..], out var srow)) _talkSel = srow;  // 出图用：只把光标停在某一行
                 else if (idx >= 0 && idx < tp.Count) TalkAsk(idx, false);
             }
         }
@@ -1654,7 +1655,7 @@ public partial class Game1 : Game
         var say = PixelFont.Wrap(n.say, tw2);
         var body = _talkText != null ? PixelFont.Wrap(_talkText, tw2) : null;
 
-        _sb.Draw(_px, new Rectangle(x, y, w, h), new Color(14, 12, 10, 244));
+        _sb.Draw(_px, new Rectangle(x, y, w, h), new Color(14, 12, 10, 252));
         _sb.Draw(_px, new Rectangle(x, y, w, 1), new Color(198, 164, 98, 210));
         _sb.Draw(_px, new Rectangle(x, y, 1, h), new Color(198, 164, 98, 80));
         _sb.Draw(_px, new Rectangle(x + w - 1, y, 1, h), new Color(198, 164, 98, 80));
@@ -1707,18 +1708,57 @@ public partial class Game1 : Game
             {
                 _sb.Draw(_px, row, new Color(38, 34, 24, 150));
             }
-            var col = on ? new Color(238, 230, 212) : new Color(118, 112, 102);
-            PixelFont.Draw(_sb, give ? $"把{ItemName(n.want)}递给他" : ts2[i].label, row.X + 8, row.Y + 3, col);
-            string hint = null;
-            var tone2 = new Color(152, 92, 78);
-            if (give) hint = "递出去";
-            else if (ts2[i].k == "private" && !HasNeed(ts2[i])) hint = "手上没东西";
-            else if (!give && !string.IsNullOrEmpty(ts2[i].after) && !_pressed.Contains(ts2[i].after)) hint = "还没松口";
-            else if (!give && ts2[i].k == "case" && !HasNeed(ts2[i])) { hint = "问不出实话"; tone2 = new Color(126, 106, 90); }
-            if (hint != null)
-                PixelFont.Draw(_sb, hint, x + w - 12 - PixelFont.Measure(hint), row.Y + 3, tone2);
+            var col = on ? new Color(238, 230, 212) : new Color(112, 106, 96);
+            PixelFont.Draw(_sb, give ? $"把{ItemName(n.want)}递给{Ta(n)}" : ts2[i].label, row.X + 8, row.Y + 3, col);
+            // 锁住的只画一把小锁，不再在右边刷一排红字
+            if (!on) DrawLock(x + w - 18, row.Y + 3, new Color(118, 106, 88));
+            else if (give) DrawGiveMark(x + w - 20, row.Y + 4, new Color(212, 176, 104));
         }
-        PixelFont.Draw(_sb, "上下 或 W S 选   点一下 问   Esc 走开", tx, y + h - 20, new Color(146, 136, 118));
+        // 底边一行：选中锁住的行就说清为什么，否则放操作提示。多一行会压到列表，所以不并存。
+        var reason = TalkReason();
+        if (reason != null)
+            PixelFont.Draw(_sb, reason, tx, y + h - 20, new Color(206, 172, 120));
+        else
+            PixelFont.Draw(_sb, "上下 或 W S 选   点一下 问   Esc 走开", tx, y + h - 20, new Color(146, 136, 118));
+    }
+
+    /// <summary>女人称"她"。贝蒂、凯拉、米拉。</summary>
+    static string Ta(NpcDef n) => n != null && (n.id == "betty" || n.id == "kayla" || n.id == "mira") ? "她" : "他";
+
+    /// <summary>选中那一条为什么现在问不出口——一句话，说人话，不重复三遍。</summary>
+    string TalkReason()
+    {
+        var n = _talkNpc;
+        if (n == null || n.topics == null) return null;
+        var ts2 = n.topics;
+        if (_talkSel < 0 || _talkSel >= ts2.Count + (CanGive(n) ? 1 : 0)) return null;
+        if (_talkSel >= ts2.Count) return $"手上正好有这件，递过去，{Ta(n)}就欠你一句实话。";
+        var t = ts2[_talkSel];
+        if (TopicReady(t)) return null;
+        if (t.k == "private" && !_given.Contains(n.id)) return $"手上没那件东西，{Ta(n)}不肯往下说。";
+        if (t.k == "private" && !HasNeed(t)) return $"手上没那件东西，{Ta(n)}不肯往下说。";
+        if (!string.IsNullOrEmpty(t.after) && !_pressed.Contains(t.after)) return "这条还压着，先把前面那条问实。";
+        if (t.k == "case" && !HasNeed(t)) return "空口问不出来，得先有凭据。";
+        return null;
+    }
+
+    /// <summary>7×9 的小锁：锁住的话题只用它表示，不用文字。</summary>
+    void DrawLock(int x, int y, Color c)
+    {
+        _sb.Draw(_px, new Rectangle(x + 1, y, 5, 1), c);
+        _sb.Draw(_px, new Rectangle(x + 1, y + 1, 1, 2), c);
+        _sb.Draw(_px, new Rectangle(x + 5, y + 1, 1, 2), c);
+        _sb.Draw(_px, new Rectangle(x, y + 3, 7, 5), c);
+        _sb.Draw(_px, new Rectangle(x + 3, y + 4, 1, 3), new Color(24, 20, 16));
+    }
+
+    /// <summary>“递给他”那一行右侧的金色小方点，比“递出去”三个字安静。</summary>
+    void DrawGiveMark(int x, int y, Color c)
+    {
+        _sb.Draw(_px, new Rectangle(x + 2, y, 3, 3), c);
+        _sb.Draw(_px, new Rectangle(x, y + 2, 3, 3), c);
+        _sb.Draw(_px, new Rectangle(x + 4, y + 2, 3, 3), c);
+        _sb.Draw(_px, new Rectangle(x + 2, y + 4, 3, 3), c);
     }
 
     /// <summary>室内：墙根的压暗、四边的暗角。让屋子看起来是围起来的，不是一张平铺的木板。</summary>
