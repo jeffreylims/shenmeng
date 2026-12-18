@@ -43,7 +43,9 @@ public static class Terrain
                 case '#':
                     if (x == 0) return "wall_left";
                     if (x >= m.W - 1) return "wall_right";
-                    if (y >= m.FrontY) return "wall_front";
+                    // 室内最靠前的那几排：地板铺到底，只用一层暗影收边。
+                    // 原来是一整面石头墙，占掉小半个屏幕，像站在院子里
+                    if (y >= m.FrontY) return "floor_wood" + h;
                     return "wall_wood";
             }
         }
@@ -94,7 +96,10 @@ public static class Terrain
                     }
                     return "wall_stone";
                 }
-            case '%': return "wall_stone";
+            case '%':
+                // 灯室中间那块灯座单独画（lampbase.png），这里不铺地砖
+                if (m.IsRoom) return null;
+                return "wall_stone";
             case '^':
                 {
                     char up = m.At(x, y - 1);

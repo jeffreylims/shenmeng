@@ -112,8 +112,8 @@ public partial class Game1
     void DrawObjectiveCard()
     {
         if (CardHidden) return;
-        int w = 216, x = VW - w - 8, y = 8;
-        int h = 26 + 18 + 8 + QuizQ.Length * 30 + 8;
+        int w = 208, x = VW - w - 8, y = 8;
+        int h = 24 + 16 + 6 + QuizQ.Length * 26 + 8;
         _sb.Draw(_px, new Rectangle(x, y, w, h), new Color(10, 11, 14, 232));
         _sb.Draw(_px, new Rectangle(x, y, w, 1), new Color(150, 128, 88, 200));
         _sb.Draw(_px, new Rectangle(x, y + h - 1, w, 1), new Color(70, 62, 48, 170));
@@ -122,16 +122,16 @@ public partial class Game1
         string t = NightClock;   // v30：卡片上的钟要跟着夜里走，不是钉在 22:40
         PixelFont.Draw(_sb, t, x + w - 8 - PixelFont.Measure(t), y + 6, new Color(150, 138, 114));
 
-        PixelFont.Draw(_sb, SituationLine(), x + 8, y + 24, new Color(238, 226, 200));
-        _sb.Draw(_px, new Rectangle(x + 8, y + 42, w - 16, 1), new Color(84, 74, 58, 200));
+        PixelFont.Draw(_sb, SituationLine(), x + 8, y + 22, new Color(238, 226, 200));
+        _sb.Draw(_px, new Rectangle(x + 8, y + 38, w - 16, 1), new Color(84, 74, 58, 200));
 
         for (int i = 0; i < QuizQ.Length; i++)
         {
-            int qy = y + 50 + i * 30;
+            int qy = y + 44 + i * 26;
             PixelFont.Draw(_sb, QuizQ[i], x + 8, qy, new Color(206, 196, 176));
             string ans = QuizLine(i);
             bool ok = ans != QuizNone;
-            PixelFont.Draw(_sb, ans, x + 16, qy + 15, ok ? new Color(228, 200, 138) : new Color(112, 108, 100));
+            PixelFont.Draw(_sb, ans, x + 16, qy + 12, ok ? new Color(228, 200, 138) : new Color(104, 100, 94));
         }
     }
 
@@ -232,17 +232,18 @@ public partial class Game1
             float pulse = 0.5f + 0.5f * MathF.Sin(_driftT * 2.6f + o.pos[0]);
             var c = new Color(244, 230, 196, (int)(110 + 90 * pulse));
             int cx = (int)px, cy = (int)py;
+            int rad = id is "body" or "chair" ? 19 : 13;      // 大件（遗体、椅子）框大一点，别压在人身上
             foreach (var sxy in new[] { -1, 1 })
                 foreach (var sy in new[] { -1, 1 })
                 {
-                    _sb.Draw(_px, new Rectangle(cx + sxy * 13 - (sxy < 0 ? 7 : 0), cy + sy * 13, 7, 1), c);
-                    _sb.Draw(_px, new Rectangle(cx + sxy * 13, cy + sy * 13 - (sy < 0 ? 7 : 0), 1, 7), c);
+                    _sb.Draw(_px, new Rectangle(cx + sxy * rad - (sxy < 0 ? 7 : 0), cy + sy * rad, 7, 1), c);
+                    _sb.Draw(_px, new Rectangle(cx + sxy * rad, cy + sy * rad - (sy < 0 ? 7 : 0), 1, 7), c);
                 }
             var target = new Vector2(o.pos[0] * T + T / 2f, o.pos[1] * T + T / 2f);
             if (Vector2.Distance(_heroPos, target) > 112f) continue;   // 只在走近时出标签，别糊满场景
             string lbl = id switch { "body" => "遗体", "chair" => "椅子", "watch" => "怀表", "window" => "窗栓", _ => "" };
             int lw2 = PixelFont.Measure(lbl);
-            PixelFont.Draw(_sb, lbl, cx - lw2 / 2, cy - 27, new Color(238, 224, 190));
+            PixelFont.Draw(_sb, lbl, cx - lw2 / 2, cy - rad - 18, new Color(238, 224, 190));
         }
     }
 

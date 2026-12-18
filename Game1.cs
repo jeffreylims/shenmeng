@@ -254,6 +254,7 @@ public partial class Game1 : Game
         _tint = _scene == "island" ? new Color(172, 178, 196)
             : _map.IsRoom ? new Color(216, 220, 226) : Night;
         if (_scene == "island") _shore = Shore.Build(GraphicsDevice, _map);
+        if (_scene == "village") _villageGround = VillageGround.Build(GraphicsDevice, _map);
         _cam = CamTarget();
         if (_demoLook) TryInteract();
         if (_demoPause) OpenPause();
@@ -416,6 +417,7 @@ public partial class Game1 : Game
     }
 
     Texture2D _shore;
+    Texture2D _villageGround;
 
     void EnterScene(string name, int sx, int sy)
     {
@@ -451,7 +453,7 @@ public partial class Game1 : Game
     Vector2 CamTarget()
     {
         // 相机是视口左上角：以人为中心，再往上留一点，看到头顶的房子
-        var want = new Vector2(_heroPos.X - VW * 0.5f, _heroPos.Y - VH * 0.5f - (_map.IsRoom ? 130f : 26f));
+        var want = new Vector2(_heroPos.X - VW * 0.5f, _heroPos.Y - VH * 0.5f - (_map.IsRoom ? 132f : 26f));
         var w = _map.W * T;
         var h = _map.H * T;
         // 室内背墙往上多砌了两格，相机要能卷上去看
@@ -773,6 +775,9 @@ public partial class Game1 : Game
             _lights.Add((new Vector2(_map.W * T * 0.28f, -24f), 200f, true));
             _lights.Add((new Vector2(_map.W * T * 0.72f, -24f), 200f, true));
         }
+        // 值班室：遗体上方一盏压低的灯，命案现场得有光落在他身上
+        if (_map.Name == "room_office")
+            _lights.Add((new Vector2(9.5f * T, 7.2f * T), 78f, true));
         // 室外路灯
         if (_scene == "village")
         {
@@ -1390,7 +1395,7 @@ public partial class Game1 : Game
     {
         if (!_showCase) return;
         _sb.Draw(_px, new Rectangle(0, 0, VW, VH), new Color(0, 0, 0, 198));
-        int x = 26, y = 2, w = 588, h = 368;   // v35：外框加高；屏幕只有 360，整块上移 8px 才放得下
+        int x = 26, y = 2, w = 588, h = 354;   // 整块收进 360 的高度，底边和提示行都不被切
         _sb.Draw(_px, new Rectangle(x, y, w, h), new Color(23, 19, 15, 250));
         _sb.Draw(_px, new Rectangle(x, y, w, 2), new Color(198, 162, 96));
         _sb.Draw(_px, new Rectangle(x, Math.Min(y + h - 2, VH - 2), w, 2), new Color(198, 162, 96));
@@ -1419,8 +1424,12 @@ public partial class Game1 : Game
             var parts = _clues[i].Split('｜');
             int ey = ly + slot * 28;
             bool sel = focusClue && i == _clueSel;
-            _sb.Draw(_px, new Rectangle(lx, ey, lw, 26), new Color(sel ? 54 : 36, sel ? 45 : 30, sel ? 28 : 24, 215));
-            if (sel) _sb.Draw(_px, new Rectangle(lx, ey, 2, 26), new Color(236, 198, 122));
+            if (sel)
+            {
+                _sb.Draw(_px, new Rectangle(lx - 4, ey - 1, lw + 8, 27), new Color(52, 42, 26, 210));
+                _sb.Draw(_px, new Rectangle(lx - 4, ey - 1, 2, 27), new Color(236, 198, 122));
+            }
+            _sb.Draw(_px, new Rectangle(lx - 4, ey + 27, lw + 8, 1), new Color(46, 38, 28, 190));
             int mk = _clueMark.TryGetValue(parts[0], out var mv) ? mv : 0;
             var nameCol = mk == 2 ? new Color(122, 116, 106) : mk == 1 ? new Color(226, 176, 116) : new Color(232, 200, 140);
             PixelFont.Draw(_sb, PixelFont.Clip(parts[0], lw - 74), lx + 9, ey + 2, nameCol);
@@ -1455,8 +1464,12 @@ public partial class Game1 : Game
         {
             int ey = y + 46 + i * 31;
             bool sel = i == _caseSel;
-            _sb.Draw(_px, new Rectangle(rx, ey, rw, 27), new Color(sel ? 56 : 35, sel ? 47 : 31, sel ? 29 : 25, 218));
-            if (sel && focusMan) _sb.Draw(_px, new Rectangle(rx, ey, 2, 27), new Color(232, 196, 120));
+            if (sel)
+            {
+                _sb.Draw(_px, new Rectangle(rx - 4, ey - 1, rw + 8, 28), new Color(52, 42, 26, 205));
+                if (focusMan) _sb.Draw(_px, new Rectangle(rx - 4, ey - 1, 2, 28), new Color(232, 196, 120));
+            }
+            _sb.Draw(_px, new Rectangle(rx - 4, ey + 28, rw + 8, 1), new Color(44, 36, 27, 180));
             PixelFont.Draw(_sb, Suspects[i], rx + 9, ey + 5,
                 sel ? new Color(244, 232, 208) : new Color(208, 200, 186));
             var (txt, col) = _susState[i] switch
@@ -1469,16 +1482,16 @@ public partial class Game1 : Game
         }
 
         // 时间轴：两列竖排七段，可挪顺序
-        int ty = y + 288;
+        int ty = y + 272;
         bool focusTl = _caseFocus == 2;
         int nseg = _tlOrder.Length;
-        _sb.Draw(_px, new Rectangle(x + 14, ty - 12, w - 28, 1), new Color(70, 60, 46));
-        PixelFont.Draw(_sb, "时间轴 · 先后自己排", x + 14, ty - 28,
+        _sb.Draw(_px, new Rectangle(x + 14, ty - 8, w - 28, 1), new Color(70, 60, 46));
+        PixelFont.Draw(_sb, "时间轴 · 先后自己排", x + 14, ty - 22,
             focusTl ? new Color(226, 196, 132) : new Color(160, 146, 118));
         {
             var fault = _caseMsg == null ? TlFault() : null;
             if (fault != null)
-                PixelFont.Draw(_sb, fault, x + w - 14 - PixelFont.Measure(fault), ty - 28,
+                PixelFont.Draw(_sb, fault, x + w - 14 - PixelFont.Measure(fault), ty - 22,
                     fault.Contains("时候") ? new Color(176, 158, 116) : new Color(196, 132, 104));
         }
         int colW = (w - 34) / 2, rows = (nseg + 1) / 2;
@@ -1830,14 +1843,18 @@ public partial class Game1 : Game
         if (_bubbleText != null) { DrawBubble(); }
         else if (line.Length > 0 && !_narrOff && _narrT > 0)
         {
-            var lines = PixelFont.Wrap(line, 520);
-            int h = 12 + lines.Count * 15;
-            int top = 306 - h;
-            _sb.Draw(_px, new Rectangle(24, top, 592, h), new Color(10, 9, 8, 200));
-            _sb.Draw(_px, new Rectangle(24, top, 592, 1), new Color(196, 162, 96, 210));
-            _sb.Draw(_px, new Rectangle(24, top + h - 1, 592, 1), new Color(196, 162, 96, 120));
+            var lines = PixelFont.Wrap(line, 430);
+            int bw = 0;
+            foreach (var l in lines) bw = Math.Max(bw, PixelFont.Measure(l));
+            bw = Math.Min(452, bw + 20);
+            int h = 10 + lines.Count * 15;
+            int top = 302 - h;
+            float fade = MathF.Min(1f, (float)_narrT * 0.6f);     // 最后两秒淡下去，不是啪一下消失
+            int ba = (int)(188 * fade);
+            _sb.Draw(_px, new Rectangle(24, top, bw, h), new Color(10, 9, 8, ba));
+            _sb.Draw(_px, new Rectangle(24, top, 2, h), new Color(196, 162, 96, (int)(210 * fade)));
             for (int i = 0; i < lines.Count; i++)
-                PixelFont.Draw(_sb, lines[i], 34, top + 7 + i * 15, new Color(238, 230, 212));
+                PixelFont.Draw(_sb, lines[i], 34, top + 5 + i * 15, new Color(238, 230, 212) * fade);
         }
 
         // 近旁名牌：靠近才显示，别把整屏写满
@@ -1959,6 +1976,23 @@ public partial class Game1 : Game
         {
             for (int x = x0; x < x1; x++)
             {
+                // 灯座：整块铁板一次画完，别一格一格铺
+                char c2 = _map.At(x, y);
+                if (_map.IsRoom && c2 == '%')
+                {
+                    int lx0 = x, ly0 = y, lx1 = x, ly1 = y;
+                    for (int yy = 0; yy < _map.H; yy++)
+                        for (int xx = 0; xx < _map.W; xx++)
+                            if (_map.At(xx, yy) == '%')
+                            {
+                                lx0 = Math.Min(lx0, xx); lx1 = Math.Max(lx1, xx);
+                                ly0 = Math.Min(ly0, yy); ly1 = Math.Max(ly1, yy);
+                            }
+                    var lb = Px.Get(Px.Tiles, "lampbase");
+                    if (lb != null && y == ly0 && x == lx0)
+                        _sb.Draw(lb, new Rectangle(lx0 * T - cx, ly0 * T - cy,
+                            (lx1 - lx0 + 1) * T, (ly1 - ly0 + 1) * T), Color.White);
+                }
                 var name = Terrain.TileName(_map, x, y, _tt, out _);
                 if (name == null) continue;
                 var tex = Px.Get(Px.Tiles, name);
@@ -1967,6 +2001,12 @@ public partial class Game1 : Game
                 var tc = _tint;
                 if (_map.IsRoom && name != null && name.StartsWith("wall"))
                     tc = new Color((int)(_tint.R * 0.70f), (int)(_tint.G * 0.74f), (int)(_tint.B * 0.86f));
+                else if (_map.IsRoom && name == "floor_stone")
+                    // 机房石板：压暗一点、偏土，别像公厕瓷砖
+                    tc = new Color((int)(_tint.R * 0.86f), (int)(_tint.G * 0.82f), (int)(_tint.B * 0.74f));
+                else if (_map.IsRoom && name != null && name.StartsWith("floor"))
+                    // 地板压成暖木色：原来偏蓝，像浴室
+                    tc = new Color((int)(_tint.R * 0.96f), (int)(_tint.G * 0.78f), (int)(_tint.B * 0.60f));
                 _sb.Draw(tex, new Rectangle(x * T - cx, y * T - cy, T, T), tc);
                 // 水面：两道随时间滑动的碎光，夜里才显得出潮气
                 if (_map.At(x, y) == '~')
@@ -1989,6 +2029,59 @@ public partial class Game1 : Game
                     _sb.Draw(_px, new Rectangle(px + 10, py, 2, T), new Color(18, 12, 9, 170));
                     _sb.Draw(_px, new Rectangle(px + 20, py, 2, T), new Color(140, 108, 76, 110));
                 }
+                // 最前排：越往下越暗，把地板收进屋檐的影子里
+                if (_map.IsRoom && y >= _map.FrontY)
+                {
+                    int fy2 = y * T - cy;
+                    int k2 = Math.Min(4, y - _map.FrontY);
+                    _sb.Draw(_px, new Rectangle(x * T - cx, fy2, T, T),
+                        new Color((byte)10, (byte)7, (byte)5, (byte)(40 + k2 * 26)));
+                }
+                // 室内地板：压一层碎颗粒，把那圈砖缝盖掉
+                if (_map.IsRoom && (c2 == 'F' || c2 == '_' || c2 == 'f' || c2 == '.'))
+                {
+                    int fx = x * T - cx, fy = y * T - cy;
+                    int hv3 = Math.Abs(x * 59 + y * 31 + 7);
+                    _sb.Draw(_px, new Rectangle(fx, fy, T, T),
+                        new Color((byte)24, (byte)20, (byte)18, (byte)(8 + hv3 % 7)));
+                    for (int d = 0; d < 3; d++)
+                    {
+                        int dx = hv3 * (d + 3) % T - 2, dy = hv3 / (d + 2) % T - 2;
+                        _sb.Draw(_px, new Rectangle(fx + dx, fy + dy, 2, 1),
+                            new Color((byte)46, (byte)38, (byte)32, (byte)(30 + (hv3 + d) % 26)));
+                    }
+                    if (hv3 % 6 == 0)
+                        _sb.Draw(_px, new Rectangle(fx + hv3 % 20, fy + hv3 % 24, 3, 2),
+                            new Color((byte)18, (byte)15, (byte)13, (byte)40));
+                }
+                // 栈桥：给木板边缘一圈厚度和立柱，不然一条棕色带子贴在海上像堵墙
+                if (_scene == "island" && (c2 == '=' || c2 == 'd'))
+                {
+                    int px3 = x * T - cx, py3 = y * T - cy;
+                    bool westWater = _map.At(x - 1, y) != '=' && _map.At(x - 1, y) != 'd';
+                    bool eastWater = _map.At(x + 1, y) != '=' && _map.At(x + 1, y) != 'd';
+                    if (westWater)
+                    {
+                        _sb.Draw(_px, new Rectangle(px3, py3, 4, T), new Color(38, 28, 20, 210));
+                        _sb.Draw(_px, new Rectangle(px3 + 4, py3, 2, T), new Color(124, 96, 62, 170));
+                    }
+                    if (eastWater)
+                    {
+                        _sb.Draw(_px, new Rectangle(px3 + T - 4, py3, 4, T), new Color(30, 22, 16, 200));
+                        _sb.Draw(_px, new Rectangle(px3 + T - 6, py3, 2, T), new Color(110, 84, 54, 150));
+                    }
+                    // 立柱：每四格一对，插进水里
+                    if (y % 4 == 0 && westWater)
+                    {
+                        _sb.Draw(_px, new Rectangle(px3 - 2, py3 + 16, 6, 22), new Color(26, 19, 14, 190));
+                        _sb.Draw(_px, new Rectangle(px3 - 1, py3 + 16, 2, 20), new Color(78, 58, 40, 150));
+                    }
+                    if (y % 4 == 0 && eastWater)
+                    {
+                        _sb.Draw(_px, new Rectangle(px3 + T - 4, py3 + 16, 6, 22), new Color(26, 19, 14, 190));
+                        _sb.Draw(_px, new Rectangle(px3 + T - 3, py3 + 16, 2, 20), new Color(78, 58, 40, 150));
+                    }
+                }
                 // 墙脚压一条深色踢脚线：墙与地板不靠颜色也能分清
                 if (_map.IsRoom && name.StartsWith("wall") && name != "wall_top" && name != "wall_eave")
                 {
@@ -2002,6 +2095,38 @@ public partial class Game1 : Game
         // 礁石滩：不规则地表盖在平铺地砖上，格子接缝就没了
         if (_shore != null)
             _sb.Draw(_shore, new Rectangle(-cx, -cy, _shore.Width, _shore.Height), _tint);
+
+        // 海面：一层慢涌、一层碎浪。水格不再是一块死蓝
+        if (_scene == "island")
+        {
+            for (int y = y0; y < y1; y++)
+            {
+                for (int x = x0; x < x1; x++)
+                {
+                    if (_map.At(x, y) != '~') continue;
+                    int sx2 = x * T - cx, sy2 = y * T - cy;
+                    int hv = Math.Abs(x * 41 + y * 67 + 13);
+                    // 慢涌：一格一道，整体随潮位上下挪一两像素
+                    int ph = (int)((_tt * 0.9f + hv * 0.13f) % 1f * T);
+                    int swell = 3 + (hv % 4);
+                    _sb.Draw(_px, new Rectangle(sx2, sy2 + ph, T, swell),
+                        new Color(132, 158, 184, 16));
+                    _sb.Draw(_px, new Rectangle(sx2 + 2, sy2 + ph, T - 6, 1),
+                        new Color(168, 192, 214, 30));
+                    // 碎浪：隔几格一道短亮线，横着慢慢推
+                    if (hv % 5 == 0)
+                    {
+                        int off = (int)((_tt * 11f + hv % 23) % (T + 26)) - 18;
+                        _sb.Draw(_px, new Rectangle(sx2 + off, sy2 + 6 + (hv % 7) * 3, 9 + hv % 7, 1),
+                            new Color(196, 214, 232, 44));
+                    }
+                }
+            }
+        }
+
+        // 村口地表：整张烘好的草/土/沙，盖掉平铺地砖的格子
+        if (_villageGround != null)
+            _sb.Draw(_villageGround, new Rectangle(-cx, -cy, _map.W * T, _map.H * T), _tint);
 
         DrawReefs(cx, cy, x0, y0, x1, y1);
 
@@ -2023,7 +2148,12 @@ public partial class Game1 : Game
                     var use = Px.Get(Px.Decor, "tree" + (Math.Abs(x * 5 + y * 3) % 3))
                               ?? Px.Get(Px.Tiles, "tree0");
                     if (use != null)
+                    {
+                        // 树影：贴地一团，别让树像贴纸
+                        _sb.Draw(_px, new Rectangle(x * T - cx + 3, y * T - cy + T - 7, T - 6, 5), new Color(0, 0, 0, 62));
+                        _sb.Draw(_px, new Rectangle(x * T - cx + 8, y * T - cy + T - 9, T - 16, 5), new Color(0, 0, 0, 46));
                         _sb.Draw(use, new Rectangle(x * T - cx, y * T - 64 - cy, T, 96), _tint);
+                    }
                 }
                 else if (c == 'L')
                 {
@@ -2043,12 +2173,20 @@ public partial class Game1 : Game
             DrawProp(pr, t, cx, cy);
         }
 
-        // 现场物件（证物/家具/生活物）：按数据摆，贴图取 obj / props
+        // 现场物件（证物/家具/生活物）：先收起来，跟人、家具一起按底边排深度，
+        // 否则像遗体这种躺在椅子上的，会被桌子和椅子盖掉半个身子。
+        var objs = new List<(float y, ObjDef o)>();
         foreach (var o in Data.Objects)
         {
             if (o.area != _map.Name) continue;
             if (o.pos == null || o.pos.Length < 2) continue;
             if (o.tide == "low" && !TideLow) continue;    // 涨潮就沉回水里
+            objs.Add(((o.pos[1] + 1) * T, o));
+        }
+        objs.Sort((x, y) => x.y.CompareTo(y.y));
+
+        void DrawObj(ObjDef o)
+        {
             var tex = Px.Get(Px.Objs, ObjKind(o.kind)) ?? Px.Get(Px.Props, o.kind);
             if (tex == null)
             {
@@ -2057,20 +2195,21 @@ public partial class Game1 : Game
                 float dd = Vector2.Distance(_heroPos, new Vector2(o.pos[0] * T + T / 2, o.pos[1] * T + T / 2));
                 if (dd < 110f)
                 {
-                    int a = (int)(110 + 90 * MathF.Sin((float)_tt * 2.2f + o.pos[0]));
-                    _sb.Draw(_px, new Rectangle(mx - 2, my - 2, 5, 4), new Color(232, 202, 140, Math.Clamp(a, 60, 190)));
+                    int al = (int)(110 + 90 * MathF.Sin((float)_tt * 2.2f + o.pos[0]));
+                    _sb.Draw(_px, new Rectangle(mx - 2, my - 2, 5, 4), new Color(232, 202, 140, Math.Clamp(al, 60, 190)));
                 }
-                continue;
+                return;
             }
             int ox = o.pos[0] * T - cx;
             int oy = o.pos[1] * T - cy;
-            // 物件底部对齐格底，宽度不超格；按纵深缩一点
             float ds = Depth.Scale((o.pos[1] + 1) * T, cy, VH);
             bool anomaly = _map.Name == "room_office"
                 && (ObjKind(o.kind) == "corpse" || o.kind == "chair" || o.kind == "watch" || o.kind == "windowbar");
             float k = anomaly ? 1.5f : 1.18f;
             int w = Math.Max(4, (int)(tex.Width * ds * k)), hh = Math.Max(4, (int)(tex.Height * ds * k));
             var dst = new Rectangle(ox + T / 2 - w / 2, oy + T - hh, w, hh);
+            // 遗体：压低几像素，坐在桌前而不是被桌沿压住头
+            if (ObjKind(o.kind) == "corpse") dst.Y += 7;
             _sb.Draw(_px, new Rectangle(dst.X + 2, dst.Bottom - 3, w - 4, 3), new Color(0, 0, 0, 70));
             _sb.Draw(tex, dst, _tint * Depth.Alpha((o.pos[1] + 1) * T, cy, VH));
         }
@@ -2180,7 +2319,7 @@ public partial class Game1 : Game
         Foreground.SortByDepth(fg);
         int gi = 0;
 
-        int fi = 0;
+        int fi = 0, oi = 0;
         foreach (var a in list)
         {
             while (gi < fg.Count && fg[gi].BaseY(T) <= a.y)
@@ -2194,6 +2333,11 @@ public partial class Game1 : Game
                 var ft = Px.Get(Px.Props, pr.kind);
                 if (ft != null) DrawProp(pr, ft, cx, cy);
                 fi++;
+            }
+            while (oi < objs.Count && objs[oi].y <= a.y)
+            {
+                DrawObj(objs[oi].o);
+                oi++;
             }
             var tex = Px.Get(Px.Chars, a.id);
             if (tex == null) continue;
@@ -2229,6 +2373,7 @@ public partial class Game1 : Game
             var ft = Px.Get(Px.Props, pr.kind);
             if (ft != null) DrawProp(pr, ft, cx, cy);
         }
+        for (; oi < objs.Count; oi++) DrawObj(objs[oi].o);
         // 剩下的前景（底边比所有人都靠下）：盖在人身上
         for (; gi < fg.Count; gi++)
             Foreground.Draw(_sb, _px, fg[gi], cx, cy, _tint);

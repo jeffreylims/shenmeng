@@ -261,15 +261,6 @@
   "solid": true
  },
  {
-  "kind": "chair",
-  "room": "room_office",
-  "x": 9,
-  "y": 7,
-  "w": 1,
-  "h": 1,
-  "solid": true
- },
- {
   "kind": "boots",
   "room": "room_office",
   "x": 12,
@@ -996,6 +987,123 @@
   "room": "room_kayla",
   "x": 16,
   "y": 6,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "barrel",
+  "room": "room_lamp",
+  "x": 3,
+  "y": 8,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "crate",
+  "room": "room_lamp",
+  "x": 4,
+  "y": 12,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "bucket",
+  "room": "room_lamp",
+  "x": 6,
+  "y": 13,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "ropecoil",
+  "room": "room_lamp",
+  "x": 17,
+  "y": 12,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "sack",
+  "room": "room_lamp",
+  "x": 20,
+  "y": 13,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "bottle",
+  "room": "room_lamp",
+  "x": 5,
+  "y": 5,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "plank",
+  "room": "room_lamp",
+  "x": 18,
+  "y": 6,
+  "w": 2,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "candle",
+  "room": "room_lamp",
+  "x": 16,
+  "y": 4,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "oillamp",
+  "room": "room_lamp",
+  "x": 2,
+  "y": 3,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "stool",
+  "room": "room_lamp",
+  "x": 6,
+  "y": 4,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "barrel",
+  "room": "room_tavern",
+  "x": 2,
+  "y": 8,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "crate",
+  "room": "room_tavern",
+  "x": 20,
+  "y": 8,
+  "w": 1,
+  "h": 1,
+  "solid": true
+ },
+ {
+  "kind": "stool",
+  "room": "room_tavern",
+  "x": 16,
+  "y": 8,
+  "w": 1,
+  "h": 1
+ },
+ {
+  "kind": "bucket",
+  "room": "room_tavern",
+  "x": 12,
+  "y": 8,
   "w": 1,
   "h": 1
  }

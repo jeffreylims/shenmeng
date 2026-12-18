@@ -41,7 +41,7 @@ public static class Sfx
         }
     }
 
-    public static bool AmbientOn { get; private set; }
+    public static bool AmbientOn { get; private set; } = true;   // 默认就有环境声，按键才关
 
     public static void ToggleAmbient()
     {
